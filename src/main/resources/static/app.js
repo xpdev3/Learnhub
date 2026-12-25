@@ -72,9 +72,13 @@ async function refreshMe() {
   if (!state.token) return false;
   try {
     state.me = await api("/auth/me");
-    $("#auth-status").textContent = `👤 ${state.me.fullName} (${state.me.role.replace("ROLE_", "")}) · ` +
-      `<a href="#" id="logout" style="color:var(--accent)">Logout</a>`;
-    $("#nav-admin").style.display = state.me.role === "ROLE_ADMIN" ? "" : "none";
+    const authStatus = $("#auth-status");
+    authStatus.textContent = `👤 ${state.me.fullName} (${state.me.role.replace("ROLE_", "")}) · `;
+    authStatus.append(el("a", { href: "#", id: "logout", style: "color:var(--accent)", textContent: "Logout" }));
+    const isAdminUser = state.me.role === "ROLE_ADMIN";
+    $("#nav-admin").style.display = isAdminUser ? "" : "none";
+    $("#nav-learn").style.display = isAdminUser ? "none" : "";
+    $("#nav-quiz").style.display = isAdminUser ? "none" : "";
     $("#view-auth").classList.add("hidden");
     renderCourses();
     return true;
@@ -86,6 +90,8 @@ async function refreshMe() {
 function logout() {
   state.token = null; state.me = null; localStorage.removeItem(TOKEN_KEY);
   $("#auth-status").textContent = ""; $("#nav-admin").style.display = "none";
+  $("#nav-learn").style.display = "";
+  $("#nav-quiz").style.display = "";
   show("auth"); $("#view-auth").classList.remove("hidden");
 }
 
@@ -158,7 +164,7 @@ async function renderCourses() {
       el("span", { className: "badge " + (c.category === "DSA" ? "dsa" : ""), textContent: c.category }),
       el("h3", { textContent: c.title }),
       el("p", { className: "muted", textContent: (c.description || "").slice(0, 90) }),
-      el("p", { innerHTML: `<span class="price">₹${c.price}</span> · ${c.lessonCount} lessons` })
+      el("p", { innerHTML: `<span class="price">₹${Number(c.price).toLocaleString("en-IN")}</span> · ${c.lessonCount} lessons` })
     );
     if (state.me?.role === "ROLE_STUDENT") {
       const btn = el("button", { className: "btn primary small", textContent: "Enroll" });
@@ -291,15 +297,84 @@ async function loadQuiz(en) {
 }
 
 /* ---------------- ADMIN ---------------- */
+function fmtDate(v) { return v ? new Date(v).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "-"; }
+function fmtDateTime(v) { return v ? new Date(v).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "-"; }
+function adminTable(headers, rowsData) {
+  const table = el("table", { className: "admin-table" });
+  const head = el("tr");
+  headers.forEach((h) => head.append(el("th", { textContent: h })));
+  table.append(el("thead", {}, head));
+  const body = el("tbody");
+  rowsData.forEach((row) => {
+    const tr = el("tr");
+    row.forEach((cell) => tr.append(el("td", { textContent: cell === null || cell === undefined || cell === "" ? "-" : String(cell) })));
+    body.append(tr);
+  });
+  table.append(body);
+  const wrap = el("div", { className: "admin-table-wrap" });
+  wrap.append(table);
+  return wrap;
+}
+async function loadAdminStudentDetail(userId, detailBox) {
+  detailBox.innerHTML = "<p class='muted'>Loading student details…</p>";
+  let d;
+  try { d = await api(`/admin/students/${userId}`); } catch (e) { detailBox.innerHTML = ""; detailBox.append(el("p", { className: "muted", textContent: "Could not load student: " + e.message })); toast(e.message, "error"); return; }
+  detailBox.innerHTML = "";
+  detailBox.append(el("h2", { textContent: `${d.fullName} - ${d.email}` }));
+  detailBox.append(el("p", { className: "muted", textContent: `Joined ${fmtDate(d.createdAt)} · ${d.role}` }));
+  if (!d.enrollments.length) detailBox.append(el("p", { className: "muted", textContent: "Not enrolled in any course yet." }));
+  d.enrollments.forEach((en) => {
+    detailBox.append(el("h3", { textContent: `${en.courseTitle || "Course"} - ${en.status} · ${en.completedLessons}/${en.totalLessons} lessons · ${en.progressPercent}%` }));
+    const bar = el("div", { className: "progress" });
+    bar.append(el("span", { style: `width:${en.progressPercent || 0}%` }));
+    detailBox.append(bar);
+    detailBox.append(adminTable(
+      ["#", "Lesson", "Read status", "Progress", "Last accessed", "Completed"],
+      (en.lessons || []).map((l) => [l.position, l.lessonTitle, l.status, l.progressPercent + "%", fmtDateTime(l.lastAccessedAt), fmtDateTime(l.completedAt)])));
+  });
+  detailBox.append(el("h2", { textContent: "Quiz attempts" }));
+  if (!d.quizAttempts.length) detailBox.append(el("p", { className: "muted", textContent: "No quiz attempts yet." }));
+  else detailBox.append(adminTable(
+    ["Quiz", "Course", "Score", "%", "Result", "Started", "Submitted"],
+    d.quizAttempts.map((a) => [a.quizTitle || ("Quiz " + a.quizId), a.courseTitle || "-", `${a.score}/${a.totalPoints}`, a.percentage + "%", a.status === "GRADED" ? (a.passed ? "Passed" : "Failed") : a.status, fmtDateTime(a.startedAt), fmtDateTime(a.submittedAt)])));
+  detailBox.scrollIntoView({ behavior: "smooth" });
+}
 async function renderAdmin() {
   const grid = $("#admin-stats"); grid.innerHTML = "<p class='muted'>Loading…</p>";
-  let stats;
-  try { stats = await api("/admin/stats"); } catch (e) { grid.innerHTML = ""; grid.append(el("p", { className: "muted", textContent: "Could not load statistics: " + e.message })); toast(e.message, "error"); return; }
-  grid.innerHTML = "";
-  Object.entries(stats).forEach(([k, v]) => {
-    grid.append(el("div", { className: "card" },
-      el("div", { className: "num", textContent: v }),
-      el("div", { className: "label", textContent: k.replace(/([A-Z])/g, " $1") })));
+  const studentsBox = $("#admin-students");
+  const detailBox = $("#admin-student-detail");
+  detailBox.innerHTML = "";
+  try {
+    const stats = await api("/admin/stats");
+    grid.innerHTML = "";
+    Object.entries(stats).forEach(([k, v]) => {
+      grid.append(el("div", { className: "card" },
+        el("div", { className: "num", textContent: v }),
+        el("div", { className: "label", textContent: k.replace(/([A-Z])/g, " $1") })));
+    });
+  } catch (e) { grid.innerHTML = ""; grid.append(el("p", { className: "muted", textContent: "Could not load statistics: " + e.message })); toast(e.message, "error"); }
+  studentsBox.innerHTML = "<p class='muted'>Loading students…</p>";
+  let students;
+  try { students = await api("/admin/students"); if (!Array.isArray(students)) throw new Error("Unexpected response from server"); } catch (e) { studentsBox.innerHTML = ""; studentsBox.append(el("p", { className: "muted", textContent: "Could not load students: " + e.message })); toast(e.message, "error"); return; }
+  studentsBox.innerHTML = "";
+  if (!students.length) { studentsBox.append(el("p", { className: "muted", textContent: "No students registered yet." })); return; }
+  students.forEach((s) => {
+    const card = el("div", { className: "card" },
+      el("h3", { textContent: s.fullName }),
+      el("p", { className: "muted", textContent: `${s.email} · Joined ${fmtDate(s.createdAt)}` }),
+      el("p", { textContent: `${s.enrollmentCount} course(s) · Overall progress ${s.overallProgressPercent}% · Last active ${fmtDateTime(s.lastActiveAt)}` }));
+    const bar = el("div", { className: "progress" });
+    bar.append(el("span", { style: `width:${s.overallProgressPercent || 0}%` }));
+    card.append(bar);
+    (s.enrollments || []).forEach((en) => {
+      card.append(el("p", { className: "muted", textContent: `• ${en.courseTitle || "Course"} - ${en.completedLessons}/${en.totalLessons} lessons (${en.progressPercent}%) · ${en.status}` }));
+    });
+    if (!(s.enrollments || []).length) card.append(el("p", { className: "muted", textContent: "Not enrolled in any course yet." }));
+    const btn = el("button", { className: "btn primary small", textContent: "View full details" });
+    btn.style.marginTop = "10px";
+    btn.onclick = () => loadAdminStudentDetail(s.userId, detailBox);
+    card.append(btn);
+    studentsBox.append(card);
   });
 }
 

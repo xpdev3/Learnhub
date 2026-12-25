@@ -11,8 +11,8 @@
     <div class="brand">📚 LearnHub</div>
     <nav id="nav">
         <a href="#" data-view="courses" class="active">Courses</a>
-        <a href="#" data-view="learn">My Learning</a>
-        <a href="#" data-view="quiz">Quizzes</a>
+        <a href="#" data-view="learn" id="nav-learn">My Learning</a>
+        <a href="#" data-view="quiz" id="nav-quiz">Quizzes</a>
         <a href="#" data-view="admin" id="nav-admin" style="display:none">Admin</a>
     </nav>
     <div id="auth-status" class="auth-status"></div>
@@ -74,6 +74,12 @@
     <section id="view-admin" class="view hidden">
         <h2>Platform Statistics</h2>
         <div id="admin-stats" class="grid stats"></div>
+        <div class="admin-section">
+            <h2>Students</h2>
+            <p class="muted">Select a student to see everything they have read: per-course and per-lesson progress, plus their quiz attempts.</p>
+            <div id="admin-students" class="admin-list"></div>
+        </div>
+        <div id="admin-student-detail" class="admin-section"></div>
     </section>
 
 </main>

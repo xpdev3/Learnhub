@@ -81,3 +81,10 @@ code { background: rgba(255,255,255,.08); padding: 1px 6px; border-radius: 6px; 
 .result-pass { color: var(--accent-2); font-weight: 800; }
 .result-fail { color: var(--danger); font-weight: 800; }
 .api-config { margin-top: 18px; border-top: 1px solid rgba(255,255,255,.12); padding-top: 12px; font-size: .85rem; color: var(--muted); }
+.admin-section { margin-top: 30px; }
+.admin-list .card { max-width: none; margin: 12px 0; text-align: left; }
+.admin-table-wrap { overflow-x: auto; margin: 10px 0 22px; }
+table.admin-table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+.admin-table th, .admin-table td { padding: 8px 10px; border-bottom: 1px solid rgba(255,255,255,.08); text-align: left; white-space: nowrap; }
+.admin-table th { color: var(--muted); font-weight: 600; }
+@media (max-width: 640px) { .topbar { flex-wrap: wrap; } .auth-status { margin-left: 0; } }
