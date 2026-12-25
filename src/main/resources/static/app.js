@@ -69,7 +69,7 @@ function show(view) {
 
 /* ---------------- AUTH ---------------- */
 async function refreshMe() {
-  if (!state.token) return;
+  if (!state.token) return false;
   try {
     state.me = await api("/auth/me");
     $("#auth-status").textContent = `👤 ${state.me.fullName} (${state.me.role.replace("ROLE_", "")}) · ` +
@@ -77,8 +77,10 @@ async function refreshMe() {
     $("#nav-admin").style.display = state.me.role === "ROLE_ADMIN" ? "" : "none";
     $("#view-auth").classList.add("hidden");
     renderCourses();
+    return true;
   } catch {
     logout();
+    return false;
   }
 }
 function logout() {
@@ -94,8 +96,7 @@ $("#form-login").addEventListener("submit", async (e) => {
       email: $("#login-email").value, password: $("#login-password").value } });
     state.token = r.token; localStorage.setItem(TOKEN_KEY, r.token);
     toast("Logged in", "ok");
-    await refreshMe();
-    show("courses");
+    if (await refreshMe()) show("courses");
   } catch (err) { toast(err.message, "error"); }
 });
 
@@ -106,8 +107,7 @@ $("#form-register").addEventListener("submit", async (e) => {
       fullName: $("#reg-name").value, email: $("#reg-email").value, password: $("#reg-password").value } });
     state.token = r.token; localStorage.setItem(TOKEN_KEY, r.token);
     toast("Account created", "ok");
-    await refreshMe();
-    show("courses");
+    if (await refreshMe()) show("courses");
   } catch (err) { toast(err.message, "error"); }
 });
 
@@ -149,7 +149,9 @@ document.addEventListener("click", (e) => { if (e.target.id === "logout") { e.pr
 /* ---------------- COURSES ---------------- */
 async function renderCourses() {
   const grid = $("#courses-grid"); grid.innerHTML = "<p class='muted'>Loading…</p>";
-  const courses = await api("/courses");
+  let courses;
+  try { courses = await api("/courses"); } catch (e) { grid.innerHTML = ""; grid.append(el("p", { className: "muted", textContent: "Could not load courses: " + e.message })); toast(e.message, "error"); return; }
+  if (!Array.isArray(courses) || !courses.length) { grid.innerHTML = "<p class='muted'>No courses available yet.</p>"; return; }
   grid.innerHTML = "";
   courses.forEach(c => {
     const card = el("div", { className: "card course" },
@@ -173,7 +175,8 @@ async function renderCourses() {
 /* ---------------- LEARN ---------------- */
 async function renderLearn() {
   const list = $("#learn-list"); list.innerHTML = "<p class='muted'>Loading…</p>";
-  const enrollments = await api("/enrollments/me");
+  let enrollments;
+  try { enrollments = await api("/enrollments/me"); if (!Array.isArray(enrollments)) throw new Error("Unexpected response from server"); } catch (e) { list.innerHTML = ""; list.append(el("p", { className: "muted", textContent: "Could not load your learning: " + e.message })); toast(e.message, "error"); return; }
   list.innerHTML = "";
   if (!enrollments.length) { list.innerHTML = "<p class='muted'>You are not enrolled in any course yet.</p>"; return; }
   for (const en of enrollments) {
@@ -218,7 +221,8 @@ async function loadLessons(en) {
 async function renderQuizCourses() {
   const grid = $("#quiz-courses"); grid.innerHTML = "<p class='muted'>Loading…</p>";
   $("#quiz-panel").innerHTML = "";
-  const enrollments = await api("/enrollments/me");
+  let enrollments;
+  try { enrollments = await api("/enrollments/me"); if (!Array.isArray(enrollments)) throw new Error("Unexpected response from server"); } catch (e) { grid.innerHTML = ""; grid.append(el("p", { className: "muted", textContent: "Could not load quizzes: " + e.message })); toast(e.message, "error"); return; }
   grid.innerHTML = "";
   enrollments.forEach(en => {
     const card = el("div", { className: "card course" },
@@ -289,7 +293,8 @@ async function loadQuiz(en) {
 /* ---------------- ADMIN ---------------- */
 async function renderAdmin() {
   const grid = $("#admin-stats"); grid.innerHTML = "<p class='muted'>Loading…</p>";
-  const stats = await api("/admin/stats");
+  let stats;
+  try { stats = await api("/admin/stats"); } catch (e) { grid.innerHTML = ""; grid.append(el("p", { className: "muted", textContent: "Could not load statistics: " + e.message })); toast(e.message, "error"); return; }
   grid.innerHTML = "";
   Object.entries(stats).forEach(([k, v]) => {
     grid.append(el("div", { className: "card" },
