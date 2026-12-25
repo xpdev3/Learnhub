@@ -68,3 +68,13 @@ the 28/28 harness ran against.
 Not verified in cycle 2 either: real-browser rendering (no browser in
 sandbox) and Java compilation (no JDK). Edge v7 deploy read-back is subject
 to the same connector truncation caveat as v6.
+
+## Cycle 3 verification (2026-12-25)
+
+| Check | Method | Result |
+|---|---|---|
+| Bank counts | SQL group-by on live `ssc_questions` | **386 total** (QUANT 94, REASONING 90, GA 95, ENGLISH 52, COMPUTER 24, STATISTICS 16, TECHNICAL 15); 333 AUTHORED + 53 VERIFIED |
+| Difficulty | SQL group-by | E178 / M172 / H36 |
+| Bilingual coverage | SQL coverage query | prompt_hi **334/334 eligible**, options_hi **334/334**, explanation_hi **386/386**; 52/52 English EN-only |
+| Dedupe evidence | insert RETURNING vs intended | 160 intended -> 159 inserted; 1 prompt already in bank skipped by content-hash (computer input-device) |
+| Content self-review | manual re-read of v4 English rows | 1 malformed distractor found & fixed (id 416); keys unaffected |

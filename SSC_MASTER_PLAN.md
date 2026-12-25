@@ -86,3 +86,19 @@ realistic CBT simulator, and weak-area analytics.
 - **Still owed**: real-browser visual pass; Java compile in CI (no JDK in
   sandbox); bank growth 227 -> 500 (M1) via further authored sets + licensed
   imports (Aptitude-API harvest deferred — host unreachable from sandbox).
+
+## Cycle 3 update — bank growth (2026-12-25)
+
+- **Bank 227 -> 386** (M1 = 500: **77%**, 114 to go): authored v4 sets only —
+  Quant +48, Reasoning +44, English +28, Computer +13, Statistics +8,
+  Technical +10, GA +8 (160 intended, 159 net; 1 content-hash duplicate
+  skipped, verified). 333 AUTHORED + 53 VERIFIED; still **0 PYQs**.
+- Difficulty rebalanced toward Medium/Hard: E178 / M172 / H36 overall
+  (Hard was 17 at 227).
+- Bilingual coverage unchanged at 100% (334/334 eligible prompts+options,
+  386/386 explanations) — new rows authored bilingually at insert.
+- JE depth note: TECHNICAL now 15 (still far below the 150-question JE
+  CBT-1 section; those mocks run short until it grows — tracked honestly).
+- Remaining to M1: ~114 questions. Next: more authored sets (Quant,
+  Reasoning, Technical, Statistics depth), then licensed imports when
+  reachable (Aptitude-API still deferred — sandbox cannot reach the host).

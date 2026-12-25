@@ -41,7 +41,7 @@ and still require per-question spot-verification before `VERIFIED`.
 
 ## Current bank provenance (2026-12-25, cycle 2)
 
-- 227 rows total: **174** `ORIGINAL` / `AUTHORED`
+- 386 rows total: **333** `ORIGINAL` / `AUTHORED`
   (`source_ref` = `LearnHub original practice set v1/v2/v3 (authored 2026-12-25)`,
   `licence = 'LearnHub original — free for learners'`) and **53** `OPEN_SOURCE` /
   `VERIFIED` imports (below).

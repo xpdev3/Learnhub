@@ -56,3 +56,16 @@ Date: 2026-12-25.*
 - [ ] Real-browser visual verification (still no browser in sandbox).
 - [ ] Bank growth 227 -> 500 (M1): more authored sets; Aptitude-API (MIT)
   harvest deferred (host unreachable from sandbox — curl/fetch both fail).
+
+## Cycle 3 (2026-12-25) — authored bank growth
+
+- [x] **Bank 386** — v4 authored sets (+159 net of 160 intended; 1 hash-dup
+  skipped: computer input-device prompt already in bank). No code changes;
+  Edge v7 and frontend unchanged from cycle 2.
+- [x] **Coverage holds** — SQL-verified 334/334 eligible prompt_hi/options_hi,
+  386/386 explanation_hi, 52/52 English EN-only.
+- [x] **Self-review catch** — one malformed spelling distractor option in a
+  v4 English row (id 416) was spotted on review and corrected in place;
+  answer key unaffected.
+- [ ] 114 questions remain to M1=500 (see `SSC_MASTER_PLAN.md`).
+- [ ] Real-browser check + Java compile still owed (sandbox limits unchanged).
