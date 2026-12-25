@@ -3,8 +3,9 @@ function resolveApiBase() {
   // Default: same-origin "/api" (works when Spring Boot serves this page on :8080).
   // Overrides, in priority order: ?api=<backend-url> query param (saved to
   // localStorage), localStorage "lh_api_base", window.LH_API_BASE.
-  // Frontend-only hosts (e.g. Vercel static hosting) have no /api backend, so
-  // point this at the separately hosted Spring Boot API, e.g.
+  // On *.vercel.app the default backend is the Supabase Edge Functions API
+  // (supabase/functions/api), so login works from the deployed site itself.
+  // Anywhere else, point this at a separately hosted API, e.g.
   // https://your-backend.example.com  (a trailing /api is stripped).
   let base = "";
   try {
@@ -14,6 +15,7 @@ function resolveApiBase() {
   } catch (e) { /* localStorage unavailable - fall through to defaults */ }
   if (!base && window.LH_API_BASE) base = window.LH_API_BASE;
   if (!base) {
+    if (location.hostname.endsWith(".vercel.app")) base = "https://kcwpjnkthebaejuwxwge.supabase.co/functions/v1";
     const isLocal = location.hostname === "localhost" || location.hostname === "127.0.0.1";
     // Separate static dev server (e.g. Live Server :5500) -> Spring Boot on :8080.
     if (isLocal && location.port && location.port !== "8080") base = "http://localhost:8080";
@@ -41,12 +43,12 @@ async function api(path, { method = "GET", body } = {}) {
   try {
     res = await fetch(API + path, { method, headers, body: body ? JSON.stringify(body) : undefined });
   } catch (e) {
-    throw new Error("Cannot reach the backend at " + API + " - is Spring Boot running? Frontend-only hosting (e.g. Vercel) cannot serve /api: run the backend (mvn spring-boot:run) or set its URL in 'Backend API URL' below.");
+    throw new Error("Cannot reach the backend at " + API + " - is the backend running? Check the 'Backend API URL' below or run the backend (mvn spring-boot:run / Supabase Edge Function 'api').");
   }
   if (res.status === 204) return null;
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    if (res.status === 404) throw new Error("HTTP 404 - no backend at " + API + path + ". This deployment serves only the frontend; start Spring Boot (http://localhost:8080) or host it separately and set 'Backend API URL' below.");
+    if (res.status === 404) throw new Error("HTTP 404 - no backend at " + API + path + ". Set a reachable 'Backend API URL' below (default on vercel.app: the Supabase Edge Functions API).");
     throw new Error(data.message || data.error || ("HTTP " + res.status));
   }
   return data;
