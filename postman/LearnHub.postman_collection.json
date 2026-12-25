@@ -32,9 +32,9 @@
             "url": "{{baseUrl}}/api/auth/login",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"admin@learnhub.com\",\n  \"password\": \"password\"\n}"
+              "raw": "{\n  \"email\": \"xpdev3039@gmail.com\",\n  \"password\": \"<admin-password>\"\n}"
             },
-            "description": "Captures the JWT into the {{token}} collection variable.",
+            "description": "Administrator login (xpdev3039@gmail.com) — replace <admin-password> with the real admin password set in the database. Captures the JWT into the {{token}} collection variable.",
             "event": [
               {
                 "listen": "test",

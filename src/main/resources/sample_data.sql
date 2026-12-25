@@ -1,16 +1,21 @@
 -- ============================================================================
 -- LearnHub — Sample Data
 -- ============================================================================
--- All sample accounts share the password:  password
+-- Sample student accounts share the password:  password
 -- (BCrypt hash below is the Spring Security reference hash for "password".)
+-- The administrator account (xpdev3039@gmail.com) is seeded with a DISABLED
+-- placeholder hash -- no usable credential is stored in this repo. Set a real
+-- BCrypt hash for it in the target database before first admin login, e.g.
+-- PostgreSQL: UPDATE users SET password_hash = crypt('<strong-admin-password>', gen_salt('bf', 10))
+--             WHERE email = 'xpdev3039@gmail.com';   -- requires pgcrypto
 -- Rows reference each other by BUSINESS KEY (email / slug) via subqueries so
 -- the data loads cleanly no matter what surrogate IDs the sequences assign.
 -- ============================================================================
 
 -- ---------------------------------------------------------------- USERS ----
--- BCrypt("$2a$10$dXJ3SW6G7P50lGmMkkmwe.20cQQubK3.HZWzG3YB1tl.BSXKYEX/O") == "password"
+-- BCrypt("$2a$10$dXJ3SW6G7P50lGmMkkmwe.20cQQubK3.HZWzG3YB1tl.BSXKYEX/O") == "password" (students)
 INSERT INTO users (email, password_hash, full_name, role, created_at, updated_at) VALUES
-('admin@learnhub.com',  '$2a$10$dXJ3SW6G7P50lGmMkkmwe.20cQQubK3.HZWzG3YB1tl.BSXKYEX/O', 'Asha Mehta (Admin)',  'ROLE_ADMIN',  '2025-01-01 08:00:00+00', '2025-01-01 08:00:00+00'),
+('xpdev3039@gmail.com', 'DISABLED_SET_ADMIN_PASSWORD_HASH', 'Xp Dev', 'ROLE_ADMIN', '2025-01-01 08:00:00+00', '2025-01-01 08:00:00+00'),
 ('aarav@learnhub.com',  '$2a$10$dXJ3SW6G7P50lGmMkkmwe.20cQQubK3.HZWzG3YB1tl.BSXKYEX/O', 'Aarav Sharma',         'ROLE_STUDENT','2025-01-05 09:30:00+00', '2025-01-05 09:30:00+00'),
 ('diya@learnhub.com',   '$2a$10$dXJ3SW6G7P50lGmMkkmwe.20cQQubK3.HZWzG3YB1tl.BSXKYEX/O', 'Diya Patel',           'ROLE_STUDENT','2025-01-06 11:15:00+00', '2025-01-06 11:15:00+00'),
 ('rohan@learnhub.com',  '$2a$10$dXJ3SW6G7P50lGmMkkmwe.20cQQubK3.HZWzG3YB1tl.BSXKYEX/O', 'Rohan Verma',          'ROLE_STUDENT','2025-01-07 14:45:00+00', '2025-01-07 14:45:00+00');
@@ -20,22 +25,22 @@ INSERT INTO courses (title, slug, description, category, level, price, published
 ('Java Fundamentals', 'java-fundamentals',
  'Core Java: syntax, OOP, collections and exception handling for absolute beginners.',
  'JAVA', 'BEGINNER', 4999.00, TRUE,
- (SELECT id FROM users WHERE email='admin@learnhub.com'), '2025-01-10 10:00:00+00', '2025-01-10 10:00:00+00'),
+ (SELECT id FROM users WHERE email='xpdev3039@gmail.com'), '2025-01-10 10:00:00+00', '2025-01-10 10:00:00+00'),
 
 ('Advanced Java & Spring Boot', 'advanced-java-spring-boot',
  'Build production REST APIs with Spring Boot, JPA, Security and JWT.',
  'JAVA', 'ADVANCED', 8999.00, TRUE,
- (SELECT id FROM users WHERE email='admin@learnhub.com'), '2025-01-12 10:00:00+00', '2025-01-12 10:00:00+00'),
+ (SELECT id FROM users WHERE email='xpdev3039@gmail.com'), '2025-01-12 10:00:00+00', '2025-01-12 10:00:00+00'),
 
 ('JavaScript Deep Dive', 'javascript-deep-dive',
  'Closures, prototypes, async/await, modules and the modern DOM.',
  'JAVASCRIPT', 'INTERMEDIATE', 5999.00, TRUE,
- (SELECT id FROM users WHERE email='admin@learnhub.com'), '2025-01-14 10:00:00+00', '2025-01-14 10:00:00+00'),
+ (SELECT id FROM users WHERE email='xpdev3039@gmail.com'), '2025-01-14 10:00:00+00', '2025-01-14 10:00:00+00'),
 
 ('Data Structures & Algorithms in Java', 'dsa-java',
  'Arrays, linked lists, trees, graphs, sorting and interview patterns.',
  'DSA', 'INTERMEDIATE', 7499.00, TRUE,
- (SELECT id FROM users WHERE email='admin@learnhub.com'), '2025-01-16 10:00:00+00', '2025-01-16 10:00:00+00');
+ (SELECT id FROM users WHERE email='xpdev3039@gmail.com'), '2025-01-16 10:00:00+00', '2025-01-16 10:00:00+00');
 
 -- ---------------------------------------------------------------- LESSONS ----
 INSERT INTO lessons (course_id, title, content, video_url, position, duration_minutes, created_at, updated_at) VALUES

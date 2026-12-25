@@ -89,12 +89,14 @@ mvn spring-boot:run
 open http://localhost:8080/swagger-ui.html
 ```
 
-Pre-loaded accounts (password = **`password`** for all):
+Pre-loaded student accounts (password = **`password`**):
 
 | Email | Role |
 |-------|------|
-| `admin@learnhub.com` | ROLE_ADMIN |
+| `xpdev3039@gmail.com` | ROLE_ADMIN |
 | `aarav@learnhub.com`, `diya@learnhub.com`, `rohan@learnhub.com` | ROLE_STUDENT |
+
+> **Administrator password:** the seeded administrator has a disabled placeholder password hash in `sample_data.sql` — no admin credential is stored in this repo. Set a real BCrypt password hash in your database before first admin login (see the comment at the top of `sample_data.sql`). In the live Supabase deployment, the admin password was set directly in the database.
 
 ---
 
