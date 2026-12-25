@@ -183,8 +183,14 @@ Deno.serve(async (req) => {
       return authResponse((Array.isArray(r.data) ? r.data : [])[0], 201);
     }
 
-    const user = await requireAuth(req);
-    const isAdmin = user.role === "ROLE_ADMIN";
+    let user = null;
+    try { user = await requireAuth(req); } catch { user = null; }
+    const isAdmin = user?.role === "ROLE_ADMIN";
+    // Public browsing: the published course catalogue + chapter lists are
+    // readable without an account; everything else still requires a token.
+    const isPublicCourseRead = method === "GET" && a === "courses" &&
+      (parts.length === 1 || (toId(b) && (parts.length === 2 || c === "lessons")));
+    if (!user && !isPublicCourseRead) throw new ApiError(401, "Authentication required");
 
     if (a === "auth" && b === "me" && method === "GET") {
       const u = await one("users?select=*&" + eq("id", user.userId));
