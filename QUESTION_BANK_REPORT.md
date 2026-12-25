@@ -2,18 +2,18 @@
 
 *Live counts re-verified 2026-12-25 (`count(*)` group-by on `ssc_questions`).*
 
-## Inventory (227 questions: 174 AUTHORED originals + 53 VERIFIED imports)
+## Inventory (386 questions: 333 AUTHORED originals + 53 VERIFIED imports)
 
 | Subject    | Total | Easy | Medium | Hard | With Hindi prompt |
 |------------|------:|-----:|-------:|-----:|------------------:|
-| QUANT      |    46 |   25 |     18 |    3 |            46/46  |
-| REASONING  |    46 |   20 |     21 |    5 |            46/46  |
-| ENGLISH    |    24 |    9 |     13 |    2 | 0 (EN-only by design) |
-| GA         |    87 |   48 |     34 |    5 |            87/87  |
-| COMPUTER   |    11 |    6 |      4 |    1 |            11/11  |
-| STATISTICS |     8 |    3 |      4 |    1 |             8/8   |
-| TECHNICAL  |     5 |    0 |      4 |    0 |             5/5   |
-| **Total**  | **227** | **110** | **100** | **17** | **203/203 eligible (100%)** |
+| QUANT      |    94 |   40 |     40 |   14 |            94/94  |
+| REASONING  |    90 |   35 |     45 |   10 |            90/90  |
+| ENGLISH    |    52 |   23 |     27 |    2 | 0 (EN-only by design) |
+| GA         |    95 |   53 |     37 |    5 |            95/95  |
+| COMPUTER   |    24 |   16 |      7 |    1 |            24/24  |
+| STATISTICS |    16 |    6 |      7 |    3 |            16/16  |
+| TECHNICAL  |    15 |    5 |      9 |    1 |            15/15  |
+| **Total**  | **386** | **178** | **172** | **36** | **334/334 eligible (100%)** |
 
 ## Structure per question
 

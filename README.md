@@ -251,7 +251,7 @@ Notion (mirror page), Dropbox (mirror), Google Calendar (kickoff event).
 
 ## SSC Mock Test Centre — bilingual update (2026-12-25)
 
-The SSC centre now holds **227 questions** (174 LearnHub-authored originals +
+The SSC centre now holds **386 questions** (333 LearnHub-authored originals +
 53 verified MIT-licensed imports; 0 PYQs) and is **fully bilingual**: every
 non-English question has Hindi prompt, options and explanation (English
 section stays English-only per SSC rules), with instant **EN / हिन्दी /
@@ -259,4 +259,4 @@ EN + हिन्दी** switching inside the CBT simulator and result review (
 EN+हिन्दी, preference remembered, selected answers never lost on switch).
 Question counts, coverage tables and source/licence decisions are tracked in
 `QUESTION_BANK_REPORT.md`, `BILINGUAL_COVERAGE_REPORT.md` and
-`SOURCE_REGISTRY.md`; growth continues toward the 500-question milestone.
+`SOURCE_REGISTRY.md`; growth continues toward the 500-question milestone (386/500 reached).

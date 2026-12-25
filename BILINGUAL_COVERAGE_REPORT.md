@@ -19,14 +19,14 @@ one English prompt + its Hindi rendering (not two questions).*
 
 | Subject    | Total | prompt_hi | options_hi | explanation_hi |
 |------------|------:|----------:|-----------:|---------------:|
-| QUANT      |    46 |   46/46   |    46/46   |      46/46     |
-| REASONING  |    46 |   46/46   |    46/46   |      46/46     |
-| GA         |    87 |   87/87   |    87/87   |      87/87     |
-| COMPUTER   |    11 |   11/11   |    11/11   |      11/11     |
-| STATISTICS |     8 |    8/8    |     8/8    |       8/8      |
-| TECHNICAL  |     5 |    5/5    |     5/5    |       5/5      |
-| ENGLISH    |    24 | 0 (by design) | 0 (by design) | 24/24 |
-| **Total**  | **227** | **203/203 eligible (100%)** | **203/203 (100%)** | **227/227 (100%)** |
+| QUANT      |    94 |   94/94   |    94/94   |      94/94     |
+| REASONING  |    90 |   90/90   |    90/90   |      90/90     |
+| GA         |    95 |   95/95   |    95/95   |      95/95     |
+| COMPUTER   |    24 |   24/24   |    24/24   |      24/24     |
+| STATISTICS |    16 |   16/16   |    16/16   |      16/16     |
+| TECHNICAL  |    15 |   15/15   |    15/15   |      15/15     |
+| ENGLISH    |    52 | 0 (by design) | 0 (by design) | 52/52 |
+| **Total**  | **386** | **334/334 eligible (100%)** | **334/334 (100%)** | **386/386 (100%)** |
 
 Numeric / proper-noun options are identical in both scripts by nature
 (e.g. `["4","6","8","10"]`); where words differ, `options_hi` is a genuine
@@ -50,8 +50,8 @@ all expansion/import rows).
 
 ## Verification
 
-- SQL rollup + coverage queries (2026-12-25): 203/203 eligible
-  prompt_hi & options_hi, 227/227 explanation_hi, 24/24 English rows
+- SQL rollup + coverage queries (2026-12-25): 334/334 eligible
+  prompt_hi & options_hi, 386/386 explanation_hi, 52/52 English rows
   prompt_hi NULL (EN-only by design).
 - jsdom UI test of the shipped `app.js`: 27/27 — BOTH default, EN/HI/BOTH
   cycling in the run view and result review, English-section forced EN,
