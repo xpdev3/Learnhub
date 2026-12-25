@@ -101,3 +101,16 @@ to the same connector truncation caveat as v6.
 | Key-position audit | per-batch sampling of D-keyed rows (first row of each of the 17 batches) | **Template bug found & fixed**: batches Q-B…T-B2 placed the correct option at C while the answer letter said D (240 rows). C↔D swapped in `options`/`options_hi`; all batches re-sampled clean afterwards (Q-A was correctly keyed throughout). Answer distribution after fix: A287 / B289 / C266 / D261 |
 | Option integrity | SQL sweep for duplicate option texts, options_hi length mismatch, missing explanations | 1 duplicate-distractor row found & fixed (id 1609: cube of 6, surface-area distractor collided with volume); final sweep clean (0 rows) |
 | Content self-review | manual re-read of all 160 v6 ENGLISH rows | 4 antonyms with a second defensible answer de-ambiguated in place (ids 1187 SMALL, 1198 EARLY, 1202 OPEN, 1213 END); keys unaffected |
+
+## Signup fix (2026-12-25) — new users could not register
+
+| Check | Method | Result |
+|---|---|---|
+| Root cause | direct SQL call of `learnhub_register_user` on live DB | **ERROR 42804** ("structure of query does not match function result type") on every call — the plpgsql `RETURN QUERY` output types (varchar columns) mismatched the declared `TABLE(... text ...)` result. Seeded users were inserted directly at seed time, so logins worked while registration never had. The Edge Function surfaced this as a generic 500 "Registration failed" |
+| Fix | `CREATE OR REPLACE FUNCTION` with explicit `::text` casts on the RETURNING columns (live DB + `supabase/learnhub_auth_functions.sql`) | applied; existing EXECUTE grants to `service_role` preserved (verified in `pg_proc.proacl`) |
+| Register probe | SQL call with a throwaway user | user created (id 10, ROLE_STUDENT, BCrypt hash) ✓ |
+| Login probe | `learnhub_verify_password` for the probe user | returned the user ✓ (register→login round-trip works) |
+| Duplicate probe | second registration with the same email | correctly raised 23505 (Edge maps this to 409 "Email already registered") ✓ |
+| Cleanup | probe user deleted after testing | users table back to the 4 seeded accounts ✓ |
+| Demo login | frontend demo-fill advertised `aarav@learnhub.com` / `password`, but the seeded hash matched neither that nor common candidates | demo student's password reset to `password` (BCrypt, cost 10) so the demo button works as advertised; verified via `learnhub_verify_password` |
+| Edge layer | `get_edge_function` read-back of v9 (head/tail match repo; middle still truncated by the connector) | no change needed — the register route code is identical to repo and the adjacent login path works live; a live-browser signup test is still the definitive end-to-end check |

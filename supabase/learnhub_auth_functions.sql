@@ -25,6 +25,10 @@ AS $$
 $$;
 
 -- Registers a student with a BCrypt-hashed password (cost 10, same as Spring).
+-- NOTE (2026-12-25 signup fix): the RETURNING columns are cast ::text to match
+-- the declared TABLE(...) result types. Without the casts, plpgsql raised
+-- ERROR 42804 ("structure of query does not match function result type") on
+-- every call — seeded logins worked, but no new user could ever register.
 CREATE OR REPLACE FUNCTION public.learnhub_register_user(p_email text, p_full_name text, p_password text)
 RETURNS TABLE(id bigint, email text, full_name text, role text, created_at timestamptz)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = public, extensions, pg_catalog
@@ -34,8 +38,8 @@ BEGIN
   WITH ins AS (
     INSERT INTO public.users(email, password_hash, full_name, role)
     VALUES (lower(p_email), extensions.crypt(p_password, extensions.gen_salt('bf', 10)), p_full_name, 'ROLE_STUDENT')
-    RETURNING users.id AS id, users.email AS email, users.full_name AS full_name,
-              users.role AS role, users.created_at AS created_at
+    RETURNING users.id AS id, users.email::text AS email, users.full_name::text AS full_name,
+              users.role::text AS role, users.created_at AS created_at
   )
   SELECT ins.id, ins.email, ins.full_name, ins.role, ins.created_at FROM ins;
 END
