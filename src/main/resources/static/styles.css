@@ -1,0 +1,82 @@
+:root {
+    --bg: #0f1221;
+    --panel: #1a1f3a;
+    --card: #222847;
+    --accent: #6c8cff;
+    --accent-2: #36d399;
+    --text: #e8ecff;
+    --muted: #9aa3c7;
+    --danger: #ff6b6b;
+    --radius: 14px;
+    --shadow: 0 8px 24px rgba(0,0,0,.25);
+}
+* { box-sizing: border-box; }
+body {
+    margin: 0; font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    background: linear-gradient(160deg, var(--bg), #141833);
+    color: var(--text); min-height: 100vh;
+}
+.topbar {
+    display: flex; align-items: center; gap: 24px;
+    padding: 14px 24px; background: rgba(20,24,51,.85);
+    backdrop-filter: blur(8px); position: sticky; top: 0; z-index: 10;
+    border-bottom: 1px solid rgba(255,255,255,.06);
+}
+.brand { font-weight: 800; font-size: 1.25rem; letter-spacing: .5px; }
+nav a { color: var(--muted); text-decoration: none; margin-right: 18px; font-weight: 600; cursor: pointer; }
+nav a.active, nav a:hover { color: var(--text); }
+.auth-status { margin-left: auto; font-size: .9rem; color: var(--muted); }
+.container { max-width: 1100px; margin: 0 auto; padding: 28px 20px 60px; }
+.view { animation: fade .25s ease; }
+.hidden { display: none !important; }
+@keyframes fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+h2 { margin-top: 0; }
+.muted { color: var(--muted); }
+.card {
+    background: var(--card); border-radius: var(--radius); padding: 22px;
+    box-shadow: var(--shadow); margin: 0 auto; max-width: 440px;
+}
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 18px; margin-top: 18px; }
+.card.course, .card.enroll { background: var(--card); border-radius: var(--radius); padding: 18px; box-shadow: var(--shadow); }
+.badge { display: inline-block; font-size: .72rem; padding: 3px 9px; border-radius: 999px; background: rgba(108,140,255,.18); color: var(--accent); font-weight: 700; }
+.badge.dsa { background: rgba(54,211,153,.18); color: var(--accent-2); }
+.price { font-weight: 700; color: var(--accent-2); }
+.progress { height: 8px; background: rgba(255,255,255,.08); border-radius: 999px; overflow: hidden; margin-top: 10px; }
+.progress > span { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
+
+input {
+    width: 100%; padding: 11px 13px; margin: 8px 0; border-radius: 10px;
+    border: 1px solid rgba(255,255,255,.12); background: var(--panel); color: var(--text); font-size: .95rem;
+}
+.btn {
+    width: 100%; padding: 11px; border: none; border-radius: 10px; cursor: pointer;
+    font-weight: 700; margin-top: 8px; background: var(--panel); color: var(--text);
+}
+.btn.primary { background: linear-gradient(90deg, var(--accent), #8aa2ff); color: #0c1024; }
+.btn.small { width: auto; padding: 7px 13px; font-size: .82rem; }
+.auth-form { margin-top: 14px; }
+.tabs { display: flex; gap: 8px; margin-top: 12px; }
+.tab { flex: 1; padding: 9px; border-radius: 10px; border: none; background: var(--panel); color: var(--muted); cursor: pointer; font-weight: 700; }
+.tab.active { background: var(--accent); color: #0c1024; }
+.hint { font-size: .8rem; color: var(--muted); margin-top: 14px; }
+code { background: rgba(255,255,255,.08); padding: 1px 6px; border-radius: 6px; }
+
+.toast {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+    background: var(--card); color: var(--text); padding: 12px 18px; border-radius: 10px;
+    box-shadow: var(--shadow); border-left: 4px solid var(--accent); z-index: 50; max-width: 90vw;
+}
+.toast.error { border-left-color: var(--danger); }
+.toast.ok { border-left-color: var(--accent-2); }
+
+.lesson { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid rgba(255,255,255,.06); }
+.lesson:last-child { border-bottom: none; }
+.lesson .title { flex: 1; }
+.option { display: block; padding: 9px 12px; margin: 6px 0; border-radius: 10px; background: var(--panel); border: 1px solid rgba(255,255,255,.08); cursor: pointer; }
+.option.selected { border-color: var(--accent); background: rgba(108,140,255,.15); }
+.stats .card { display: flex; flex-direction: column; align-items: center; padding: 20px; }
+.stats .num { font-size: 1.8rem; font-weight: 800; color: var(--accent); }
+.stats .label { color: var(--muted); font-size: .82rem; }
+.result-pass { color: var(--accent-2); font-weight: 800; }
+.result-fail { color: var(--danger); font-weight: 800; }

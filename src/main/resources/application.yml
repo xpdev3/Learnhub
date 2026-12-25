@@ -1,0 +1,51 @@
+server:
+  port: 8080
+  servlet:
+    context-path: /
+
+spring:
+  application:
+    name: learnhub
+  # open-in-view disabled per spec (avoid lazy-loading inside the view layer)
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate   # schema.sql owns the DDL; Hibernate only validates
+    properties:
+      hibernate:
+        format_sql: true
+  datasource:
+    url: ${LH_DB_URL:jdbc:mysql://localhost:3306/learnhub?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true}
+    username: ${LH_DB_USERNAME:root}
+    password: ${LH_DB_PASSWORD:root}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+  # SQL scripts (schema.sql + sample_data.sql) executed on startup
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:schema.sql
+      data-locations: classpath:sample_data.sql
+
+  # CORS is configured in SecurityConfig; placeholder origins from env
+  cors:
+    allowed-origins: ${LH_CORS_ORIGINS:http://localhost:5500,http://localhost:3000}
+
+jwt:
+  # NEVER hard-code secrets in source. Provided via env var in every environment.
+  secret: ${LH_JWT_SECRET:change-me-to-a-very-long-random-secret-at-least-256-bits-for-hs256}
+  expiration-ms: ${LH_JWT_EXPIRATION_MS:86400000}   # 24h
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
+  info:
+    title: LearnHub API
+    version: 1.0.0
+
+logging:
+  level:
+    com.learnhub: INFO

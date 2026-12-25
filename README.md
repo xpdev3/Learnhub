@@ -1,1 +1,168 @@
-# Learnhub
+# 📚 LearnHub — Learning Management System
+
+A full-stack LMS for a coaching institute that teaches **Java**, **JavaScript** and **DSA**.
+This repository contains the complete backend (Spring Boot 3.5 / Java 21), the database
+schema + seed data, a responsive vanilla-JS frontend, JUnit/Mockito tests, a Postman
+collection, and pushes to the connected toolchain (Google Workspace, Linear, Supabase, Notion).
+
+---
+
+## 1. Tech stack
+
+| Layer        | Choice |
+|--------------|--------|
+| Language     | Java 21 |
+| Framework    | Spring Boot 3.5.5 (Web, Data JPA, Security, Validation) |
+| API docs     | springdoc-openapi 2.8 (`/v3/api-docs`, `/swagger-ui.html`) |
+| Security     | Spring Security + stateless **JWT** (jjwt 0.12, HS256) + BCrypt + `@PreAuthorize` RBAC |
+| Persistence  | Spring Data JPA, Hibernate |
+| Database     | MySQL 8 **or** Supabase Postgres 17 (ANSI-compatible DDL) |
+| Build        | Maven (`pom.xml`) |
+| Frontend     | HTML5 + CSS3 + vanilla JS (`src/main/resources/static`) |
+| Tests        | JUnit 5 + Mockito |
+
+---
+
+## 2. Architecture
+
+```
+Browser (static SPA)
+   │  Bearer JWT
+   ▼
+Spring Security  ──►  JwtAuthenticationFilter  ──►  SecurityContext(UserPrincipal)
+   │
+   ▼
+Controllers (Auth, Course, Enrollment, Quiz, Admin)
+   │  @PreAuthorize("hasRole('...')")
+   ▼
+Services (business logic, grading)  ──►  Repositories (JPA)
+   │                                        │
+   ▼                                        ▼
+GlobalExceptionHandler (@RestControllerAdvice)      PostgreSQL / MySQL
+```
+
+* **No `open-in-view`** (disabled in `application.yml`) — sessions are closed at the service boundary.
+* **N+1 avoidance** — batch finder methods, `countBy…` queries, and `findAllById` + in-memory mapping instead of lazy loops.
+* **User identity is always derived from the JWT principal**, never trusted from the request body (see controllers).
+
+---
+
+## 3. Database — 8 tables
+
+`users · courses · lessons · enrollments · lesson_progress · quizzes · questions · quiz_attempts`
+
+All relationships use foreign keys with `ON DELETE CASCADE` (children) or `ON DELETE RESTRICT`
+(instructor) and carry secondary indexes. Enums are stored as `VARCHAR` with `CHECK` constraints
+for portability across MySQL 8 and Postgres. DDL lives in `src/main/resources/schema.sql`;
+seed data in `sample_data.sql`.
+
+| Table | Purpose | Key FK |
+|-------|---------|--------|
+| `users` | students + admins (BCrypt hash) | — |
+| `courses` | JAVA / JAVASCRIPT / DSA, published flag | `instructor_id → users` (RESTRICT) |
+| `lessons` | ordered children of a course | `course_id → courses` (CASCADE) |
+| `enrollments` | student → course | `user_id → users`, `course_id → courses` (CASCADE) |
+| `lesson_progress` | per enrollment/lesson | `enrollment_id`, `lesson_id` (CASCADE) |
+| `quizzes` | per course | `course_id → courses` (CASCADE) |
+| `questions` | per quiz (A–D, correct option) | `quiz_id → quizzes` (CASCADE) |
+| `quiz_attempts` | a student's graded attempt | `user_id`, `quiz_id`, `enrollment_id` (CASCADE) |
+
+> **MySQL 8 note:** apply the substitutions listed at the bottom of `schema.sql`
+> (`BIGSERIAL`→`BIGINT AUTO_INCREMENT`, `TIMESTAMPTZ`→`DATETIME`, append `ENGINE=InnoDB …`).
+
+---
+
+## 4. Running locally
+
+```bash
+# 1. Configure secrets & DB via environment (NEVER hard-code)
+export LH_JWT_SECRET="a-very-long-random-secret-at-least-32-bytes-for-hs256"
+export LH_DB_URL="jdbc:mysql://localhost:3306/learnhub"
+export LH_DB_USERNAME=root
+export LH_DB_PASSWORD=root
+export LH_CORS_ORIGINS="http://localhost:5500,http://localhost:3000"
+
+# 2. Build & run (schema.sql + sample_data.sql run automatically)
+mvn spring-boot:run
+
+# 3. Docs
+open http://localhost:8080/swagger-ui.html
+```
+
+Pre-loaded accounts (password = **`password`** for all):
+
+| Email | Role |
+|-------|------|
+| `admin@learnhub.com` | ROLE_ADMIN |
+| `aarav@learnhub.com`, `diya@learnhub.com`, `rohan@learnhub.com` | ROLE_STUDENT |
+
+---
+
+## 5. REST API (summary)
+
+Base path `/api`. All requests except `/api/auth/**` need `Authorization: Bearer <jwt>`.
+
+| Method | Path | Role | Description |
+|--------|------|------|-------------|
+| POST | `/auth/register` | public | register a student |
+| POST | `/auth/login` | public | get JWT |
+| GET  | `/auth/me` | any | current user |
+| GET  | `/courses` | public | list (published for all, all for admin) |
+| GET  | `/courses/{id}` | public | course detail |
+| POST | `/courses` | ADMIN | create course |
+| PUT  | `/courses/{id}` | ADMIN | update |
+| DELETE | `/courses/{id}` | ADMIN | delete (cascades) |
+| GET  | `/courses/{id}/lessons` | public | ordered lessons |
+| POST | `/courses/{id}/lessons` | ADMIN | add lesson |
+| POST | `/enrollments` | STUDENT | enroll (body = courseId) |
+| GET  | `/enrollments/me` | STUDENT | my enrollments + progress % |
+| GET  | `/enrollments/{id}/progress` | owner/admin | lesson progress |
+| POST | `/enrollments/{id}/progress?lessonId=` | STUDENT | update progress |
+| GET  | `/quizzes/course/{courseId}` | public | quiz preview (no answers) |
+| GET  | `/quizzes/{id}` | any | quiz (answers only for admin) |
+| POST | `/quizzes/{id}/attempts` | STUDENT | start attempt |
+| POST | `/quizzes/{id}/attempts/submit` | STUDENT | submit + auto-grade |
+| GET  | `/quizzes/attempts/me` | STUDENT | my attempts |
+| GET  | `/admin/stats` | ADMIN | platform stats |
+
+**Uniform error envelope** (status 400/401/403/404/409 + 500):
+
+```json
+{ "status": 404, "error": "Not Found", "message": "Course not found: 1",
+  "timestamp": "2025-...", "details": null }
+```
+
+---
+
+## 6. Testing
+
+```bash
+mvn test
+```
+
+* `QuizGraderTest` — pure grading logic (percentage, pass/fail, case-insensitive, missing answers).
+* `CourseServiceTest`, `EnrollmentServiceTest`, `AuthServiceTest`, `QuizServiceTest` —
+  service-layer behaviour with Mockito-mocked repositories (RBAC, duplicate prevention,
+  auto-completion of an enrollment when all lessons are done).
+
+---
+
+## 7. Project & deliverables
+
+* **Backend source** — `src/main/java/com/learnhub/{config,controller,dto,entity,exception,repository,service}`
+* **DB** — `src/main/resources/{schema.sql,sample_data.sql}`
+* **Frontend** — `src/main/resources/static/{index.html,styles.css,app.js}`
+* **Tests** — `src/test/java/com/learnhub/service/*Test.java`
+* **Postman** — `postman/LearnHub.postman_collection.json` (login auto-captures the JWT)
+* **Docs / planning** — pushed to Google Drive, Docs, Sheets, Slides, Linear, Notion, Supabase (see connectors).
+
+### Connector coverage
+Google Drive (folder + artifacts), Google Docs (spec, API ref, schema/ER, interview Q&A),
+Google Sheets (multi-tab sample data), Google Slides (overview deck), Linear (project +
+W1–W8 milestones + epics/labels + tickets), Supabase (schema + seed + JOIN verification),
+Notion (mirror page), Dropbox (mirror), Google Calendar (kickoff event).
+
+> **Figma note:** the connected Figma connector only exposes file-commenting / webhook tooling
+> (no file-creation API), so wireframes are delivered as a dedicated Google Doc and embedded in
+> the Slides deck rather than as native Figma files.
+```
