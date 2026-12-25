@@ -259,4 +259,4 @@ EN + हिन्दी** switching inside the CBT simulator and result review (
 EN+हिन्दी, preference remembered, selected answers never lost on switch).
 Question counts, coverage tables and source/licence decisions are tracked in
 `QUESTION_BANK_REPORT.md`, `BILINGUAL_COVERAGE_REPORT.md` and
-`SOURCE_REGISTRY.md`; growth continues toward the 500-question milestone (386/500 reached).
+`SOURCE_REGISTRY.md`; growth continues past the 500-question milestone (525/500 — M1 crossed in cycle 4, 2026-12-25).

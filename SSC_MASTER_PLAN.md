@@ -102,3 +102,18 @@ realistic CBT simulator, and weak-area analytics.
 - Remaining to M1: ~114 questions. Next: more authored sets (Quant,
   Reasoning, Technical, Statistics depth), then licensed imports when
   reachable (Aptitude-API still deferred — sandbox cannot reach the host).
+
+## Cycle 4 update — M1 crossed (2026-12-25)
+
+- **Bank 386 -> 525** (M1 = 500: **105%**, crossed with +25 buffer): authored
+  v5 sets only — Quant +24, Reasoning +24, English +20, GA +20, Computer +12,
+  Statistics +14, Technical +25 (140 intended, 139 net; 1 content-hash
+  duplicate skipped — a GA prompt already in bank). 472 AUTHORED + 53
+  VERIFIED; still **0 PYQs**.
+- Difficulty now E233 / M236 / H56 overall.
+- Bilingual coverage holds at 100% (453/453 eligible prompts+options,
+  525/525 explanations) — v5 rows authored bilingually at insert.
+- Depth: TECHNICAL 40 (JE CBT-1 section needs 150 — those mocks still run
+  short), STATISTICS 30 (CGL Paper-II needs 100), COMPUTER 36. Next growth
+  targets those sections, then licensed PYQ imports when a reachable
+  permissive source appears.

@@ -69,3 +69,27 @@ Date: 2026-12-25.*
   answer key unaffected.
 - [ ] 114 questions remain to M1=500 (see `SSC_MASTER_PLAN.md`).
 - [ ] Real-browser check + Java compile still owed (sandbox limits unchanged).
+
+## Cycle 4 (2026-12-25) — M1=500 crossed
+
+- [x] **Bank 525** — v5 authored sets (+139 net of 140 intended; 1 hash-dup
+  skipped: a GA prompt already in bank; sequence gap at id 480). 472
+  AUTHORED + 53 VERIFIED; **M1=500 crossed** (525/500, +25 buffer). See
+  `QUESTION_BANK_REPORT.md`.
+- [x] **Depth** — TECHNICAL 15→40, STATISTICS 16→30, COMPUTER 24→36,
+  ENGLISH 52→72. TECHNICAL/STATISTICS still below JE (150) / CGL Paper-II
+  (100) section sizes — those mocks still run short (tracked honestly).
+- [x] **Coverage holds** — SQL-verified 453/453 eligible prompt_hi/options_hi,
+  525/525 explanation_hi, 72/72 English EN-only.
+- [x] **Self-review catch** — one colour-theory item (id 534) listed green
+  among options, making "primary colour" ambiguous; corrected in place
+  (green → pink distractor); answer key unaffected.
+- [ ] Next growth: TECHNICAL toward 150 (JE), STATISTICS toward 100 (JSO
+  Paper-II), then licensed PYQ imports when a reachable permissive source
+  appears (Aptitude-API host still unreachable from sandbox).
+- [x] **Edge v9 ACTIVE** — corrected redeploy from repo source: the 3 v7
+  transcription typos fixed; a paste-audit caught 2 slips introduced in the
+  v8 paste (progress completed-count column, admin `courseTitle`) and they
+  were fixed in v9 — see `VERIFICATION_REPORT.md`.
+- [ ] Real-browser check and Java compile still owed (sandbox limits
+  unchanged).
