@@ -24,7 +24,18 @@ card.
 
 ---
 
-## Option A — Run locally (fastest way to log in today)
+## Implemented deployment (current): Supabase Edge Functions API
+
+The deployed site now works **without** a separate Java host: the API is also implemented as a Supabase Edge Function (`supabase/functions/api/index.ts`, deployed slug **`api`**) with the same routes/DTOs/JWT claims as the Spring Boot backend, backed by the same Supabase Postgres tables. BCrypt verification/hashing happens in Postgres via pgcrypto helper functions (`supabase/learnhub_auth_functions.sql`, service-role only).
+
+- API base: `https://kcwpjnkthebaejuwxwge.supabase.co/functions/v1/api`
+- Health check: `GET https://kcwpjnkthebaejuwxwge.supabase.co/functions/v1/api/health`
+- Frontend default: when the page is served from `*.vercel.app`, `app.js` automatically uses this Edge API — no manual Backend API URL entry needed. A saved Backend API URL override (or `?api=...`) still takes precedence if you want to use the Java backend instead.
+- To redeploy the function after editing its source: update `supabase/functions/api/index.ts` in the Supabase dashboard (Edge Functions → `api`) or via the Supabase CLI (`supabase functions deploy api`).
+
+The Java/Spring Boot deployment below remains a fully supported alternative (same database, same accounts).
+
+## Option A — Run the Java backend locally
 
 Requirements: **JDK 21** and **Maven** installed.
 

@@ -43,9 +43,9 @@
             <p class="hint">Demo login — student: <code>aarav@learnhub.com</code> / <code>password</code></p>
             <div class="api-config">
                 <label for="api-base">Backend API URL</label>
-                <input id="api-base" placeholder="Leave blank when Spring Boot serves this page (:8080)" />
+                <input id="api-base" placeholder="Leave blank to use the default deployed API" />
                 <button id="api-save" class="btn small" type="button">Save API URL</button>
-                <p class="hint">The Vercel deployment is frontend-only and has no /api backend (login there returns HTTP 404). Host Spring Boot separately, enter its URL here, or open the app at http://localhost:8080.</p>
+                <p class="hint">By default this deployment talks to the Supabase Edge Functions API. Enter a different Backend API URL here to use another backend (e.g. a locally running Spring Boot at http://localhost:8080) instead.</p>
             </div>
         </div>
     </section>
