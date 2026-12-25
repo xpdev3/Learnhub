@@ -2,18 +2,38 @@
 
 *Live counts re-verified 2026-12-25 (`count(*)` group-by on `ssc_questions`).*
 
-## Inventory (525 questions: 472 AUTHORED originals + 53 VERIFIED imports)
+## Inventory (1,628 questions: 1,575 AUTHORED originals + 53 VERIFIED imports)
 
 | Subject    | Total | Easy | Medium | Hard | With Hindi prompt |
 |------------|------:|-----:|-------:|-----:|------------------:|
-| QUANT      |    94 |   40 |     40 |   14 |            94/94  |
-| REASONING  |    90 |   35 |     45 |   10 |            90/90  |
-| ENGLISH    |    52 |   23 |     27 |    2 | 0 (EN-only by design) |
-| GA         |    95 |   53 |     37 |    5 |            95/95  |
-| COMPUTER   |    24 |   16 |      7 |    1 |            24/24  |
-| STATISTICS |    16 |    6 |      7 |    3 |            16/16  |
-| TECHNICAL  |    15 |    5 |      9 |    1 |            15/15  |
-| **Total**  | **386** | **178** | **172** | **36** | **334/334 eligible (100%)** |
+| QUANT      |   446 |  192 |    225 |   29 |          446/446  |
+| REASONING  |   360 |  125 |    223 |   12 |          360/360  |
+| ENGLISH    |   232 |   95 |    118 |   19 | 0 (EN-only by design) |
+| GA         |   228 |  122 |    100 |    6 |          228/228  |
+| COMPUTER   |   113 |   78 |     34 |    1 |          113/113  |
+| STATISTICS |   100 |   34 |     49 |   17 |          100/100  |
+| TECHNICAL  |   149 |   56 |     86 |    7 |          149/149  |
+| **Total**  | **1,628** | **702** | **835** | **91** | **1,396/1,396 eligible (100%)** |
+
+Hindi explanations: 1,628/1,628. ENGLISH section is English-only by design
+(232/232 with `prompt_hi`/`options_hi` null); every other subject is fully
+bilingual.
+
+## Cycle 5 (v6, +1,103 net-new — the 1,000-in-one-pass push)
+
+Single-pass authored expansion on top of the 525-question bank, inserted as
+17 SQL-templated batches (`source_ref = 'LearnHub original practice set v6
+(authored 2026-12-25)'`, ids 564–1681, hash-dedupe via `ON CONFLICT DO
+NOTHING`): QUANT +328, REASONING +246, ENGLISH +160, GA +113, COMPUTER +77,
+STATISTICS +70, TECHNICAL +109. Bank: 525 → **1,628**.
+
+Verification caught and repaired a template bug before ship: in batches
+Q-B…T-B2 the position-4 rotation case placed the correct option at index C
+while the answer letter said D (240 rows). Detected by per-batch D-key
+sampling, fixed by swapping C↔D in `options`/`options_hi`, then re-sampled
+clean. One colliding distractor (id 1609, cube of 6) and four ENGLISH
+antonyms with a second defensible answer (ids 1187, 1198, 1202, 1213) were
+also fixed in place during self-review.
 
 ## Structure per question
 

@@ -89,3 +89,15 @@ to the same connector truncation caveat as v6.
 | Dedupe evidence | insert RETURNING vs intended | 140 intended -> 139 inserted; 1 GA prompt already in bank skipped by content-hash (id 480 is the resulting sequence gap) |
 | Content self-review | manual re-read of v5 rows | 1 ambiguous colour-theory item found & fixed in place (id 534: green option replaced with pink distractor); key unaffected |
 | Edge API v8/v9 | connector `update_edge_function` from repo source + read-backs | v8 redeploy from repo source fixed the 3 v7 transcription typos (admin `lastActiveAt` from `last_accessed_at`, SSC submit `clean.timeSpent`, stats `totalIncorrect` from `incorrect_count`). A paste-audit of the v8 payload then caught 2 new transcription slips (progress-POST completed-count queried `lesson_progress` by a non-existent `course_id` column; admin-student `courseTitle` valued from `q.course_id`) — corrected and redeployed as **v9 ACTIVE** (`verify_jwt: false`). Connector read-backs omit the body's middle, so verification is by version/status + head/tail regions, not a byte diff |
+
+## Cycle 5 verification (2026-12-25)
+
+| Check | Method | Result |
+|---|---|---|
+| Bank counts | SQL rollup on live `ssc_questions` | **1,628 total** (QUANT 446, REASONING 360, GA 228, ENGLISH 232, COMPUTER 113, STATISTICS 100, TECHNICAL 149); 1,575 AUTHORED + 53 VERIFIED; cycle-5 v6 rows = 1,103 |
+| Difficulty | SQL group-by | E702 / M835 / H91 |
+| Bilingual coverage | SQL coverage query | prompt_hi **1,396/1,396 eligible**, options_hi **1,396/1,396**, explanation_hi **1,628/1,628**; 232/232 English EN-only |
+| Dedupe evidence | insert RETURNING vs intended | 1,118 intended -> 1,103 inserted; 15 prompts already in bank skipped by content-hash (sequence gaps at the skipped ids) |
+| Key-position audit | per-batch sampling of D-keyed rows (first row of each of the 17 batches) | **Template bug found & fixed**: batches Q-B…T-B2 placed the correct option at C while the answer letter said D (240 rows). C↔D swapped in `options`/`options_hi`; all batches re-sampled clean afterwards (Q-A was correctly keyed throughout). Answer distribution after fix: A287 / B289 / C266 / D261 |
+| Option integrity | SQL sweep for duplicate option texts, options_hi length mismatch, missing explanations | 1 duplicate-distractor row found & fixed (id 1609: cube of 6, surface-area distractor collided with volume); final sweep clean (0 rows) |
+| Content self-review | manual re-read of all 160 v6 ENGLISH rows | 4 antonyms with a second defensible answer de-ambiguated in place (ids 1187 SMALL, 1198 EARLY, 1202 OPEN, 1213 END); keys unaffected |

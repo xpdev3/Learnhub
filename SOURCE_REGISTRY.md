@@ -39,13 +39,13 @@ and still require per-question spot-verification before `VERIFIED`.
    recorded per batch as `OPEN_SOURCE`; attribution preserved in `source_ref`.
 3. **LearnHub-authored originals** — `ORIGINAL` / `AUTHORED`; the current bank.
 
-## Current bank provenance (2026-12-25, cycle 4)
+## Current bank provenance (2026-12-25, cycle 5)
 
-- 525 rows total: **472** `ORIGINAL` / `AUTHORED`
-  (`source_ref` = `LearnHub original practice set v1–v5 (authored 2026-12-25)`,
+- 1,628 rows total: **1,575** `ORIGINAL` / `AUTHORED`
+  (`source_ref` = `LearnHub original practice set v1–v6 (authored 2026-12-25)`,
   `licence = 'LearnHub original — free for learners'`) and **53** `OPEN_SOURCE` /
-  `VERIFIED` imports (below). M1 = 500 crossed in cycle 4 (+139 net v5 rows,
-  1 content-hash duplicate skipped).
+  `VERIFIED` imports (below). M1 = 500 crossed in cycle 4; cycle 5 added
+  +1,103 net v6 rows (1,118 intended, 15 content-hash duplicates skipped).
 - **0 PYQs imported.** No PYQ claim is made anywhere in the product.
 
 ## Cycle 2 source decisions (2026-12-25)

@@ -19,14 +19,14 @@ one English prompt + its Hindi rendering (not two questions).*
 
 | Subject    | Total | prompt_hi | options_hi | explanation_hi |
 |------------|------:|----------:|-----------:|---------------:|
-| QUANT      |    94 |   94/94   |    94/94   |      94/94     |
-| REASONING  |    90 |   90/90   |    90/90   |      90/90     |
-| GA         |    95 |   95/95   |    95/95   |      95/95     |
-| COMPUTER   |    24 |   24/24   |    24/24   |      24/24     |
-| STATISTICS |    16 |   16/16   |    16/16   |      16/16     |
-| TECHNICAL  |    15 |   15/15   |    15/15   |      15/15     |
-| ENGLISH    |    52 | 0 (by design) | 0 (by design) | 52/52 |
-| **Total**  | **386** | **334/334 eligible (100%)** | **334/334 (100%)** | **386/386 (100%)** |
+| QUANT      |   446 |  446/446  |  446/446  |     446/446    |
+| REASONING  |   360 |  360/360  |  360/360  |     360/360    |
+| GA         |   228 |  228/228  |  228/228  |     228/228    |
+| COMPUTER   |   113 |  113/113  |  113/113  |     113/113    |
+| STATISTICS |   100 |  100/100  |  100/100  |     100/100    |
+| TECHNICAL  |   149 |  149/149  |  149/149  |     149/149    |
+| ENGLISH    |   232 | 0 (by design) | 0 (by design) | 232/232 |
+| **Total**  | **1,628** | **1,396/1,396 eligible (100%)** | **1,396/1,396 (100%)** | **1,628/1,628 (100%)** |
 
 Numeric / proper-noun options are identical in both scripts by nature
 (e.g. `["4","6","8","10"]`); where words differ, `options_hi` is a genuine
@@ -40,7 +40,7 @@ all expansion/import rows).
 2. Seeded `options_hi = options` for the 61 non-English originals, then
    refined word-options into real Hindi; filled every missing `prompt_hi`
    and all `explanation_hi` on the original 75 (batches A–C).
-3. All new rows (authored v2/v3/v4/v5 and the MIT Turkish-GK import) were authored
+3. All new rows (authored v2–v6 and the MIT Turkish-GK import) were authored
    bilingually at insert time; English-section rows keep prompt/options
    English-only with Hindi explanations.
 4. Plumbing: `optionsHi` now round-trips through the Edge API **and** the
