@@ -66,6 +66,23 @@ realistic CBT simulator, and weak-area analytics.
 
 - Grow the bank chapter-by-chapter (authored originals first, then licensed
   PYQ imports with verification burn-down).
-- Hindi coverage toward fully bilingual (currently 17/75 prompts).
+- Hindi coverage toward fully bilingual — **done in cycle 2 (2026-12-25)**: 100% of eligible prompts/options and 100% of explanations in Hindi; see `BILINGUAL_COVERAGE_REPORT.md`.
 - Previous-year paper view once OFFICIAL_PYQ imports land.
 - Rank / predictor analytics once attempt volume justifies it.
+
+## Cycle 2 update — bilingual expansion (2026-12-25)
+
+- **Bank 75 -> 227** (M1 milestone = 500, in progress): +99 authored originals (v2/v3 sets),
+  +53 verified MIT imports (`quizApp-bil5`, see
+  `SOURCE_REGISTRY.md`). 174 AUTHORED + 53 VERIFIED; still **0 PYQs**.
+- **Fully bilingual**: options_hi column end-to-end (live DB, Edge, Java),
+  EN/HI/BOTH simulator + review modes with instant switching (default BOTH),
+  English section forced EN. Coverage table: `BILINGUAL_COVERAGE_REPORT.md`.
+- **Import pipeline v1** at `tools/ssc_import/import_questions.py`
+  (JSON/CSV -> validated, hash-deduped SQL + quarantine report; PDF mode is
+  extraction-for-review only). Smoke-tested.
+- **Pattern corrections in live DB**: MTS Session-2 English = 25; CGL Tier-II
+  Papers II (Statistics) and III (General Studies) added to config.
+- **Still owed**: real-browser visual pass; Java compile in CI (no JDK in
+  sandbox); bank growth 227 -> 500 (M1) via further authored sets + licensed
+  imports (Aptitude-API harvest deferred — host unreachable from sandbox).

@@ -669,7 +669,7 @@ public class SscService {
 
     private SscQuestionResponse questionJson(SscQuestion q, boolean reveal) {
         return new SscQuestionResponse(q.getId(), q.getExamCodes(), q.getSubject(), q.getChapter(), q.getTopic(),
-                q.getDifficulty(), q.getPromptEn(), q.getPromptHi, parseOptions(q.getOptions()),
+                q.getDifficulty(), q.getPromptEn(), q.getPromptHi(), parseOptions(q.getOptions()), q.getOptionsHi() == null ? null : parseOptions(q.getOptionsHi()),
                 reveal ? q.getAnswer() : null,
                 reveal ? q.getExplanationEn() : null,
                 reveal ? q.getExplanationHi() : null,
@@ -719,6 +719,10 @@ public class SscService {
             b.error = "options must be 4 non-empty strings";
             return b;
         }
+        if (req.optionsHi() != null && (req.optionsHi().size() != 4 || req.optionsHi().stream().anyMatch(o -> o == null || o.isBlank()))) {
+            b.error = "optionsHi must be 4 non-empty strings when provided";
+            return b;
+        }
         String answer = req.answer() == null ? "" : req.answer().trim().toUpperCase();
         if (!LETTERS.contains(answer)) {
             b.error = "answer must be A, B, C or D";
@@ -734,6 +738,7 @@ public class SscService {
         q.setPromptEn(req.promptEn());
         q.setPromptHi(req.promptHi());
         q.setOptions(toJson(req.options().stream().map(String::valueOf).toList()));
+        q.setOptionsHi(req.optionsHi() == null ? null : toJson(req.optionsHi().stream().map(String::valueOf).toList()));
         q.setAnswer(answer);
         q.setExplanationEn(req.explanationEn());
         q.setExplanationHi(req.explanationHi());

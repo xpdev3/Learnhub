@@ -39,9 +39,45 @@ and still require per-question spot-verification before `VERIFIED`.
    recorded per batch as `OPEN_SOURCE`; attribution preserved in `source_ref`.
 3. **LearnHub-authored originals** — `ORIGINAL` / `AUTHORED`; the current bank.
 
-## Current bank provenance
+## Current bank provenance (2026-12-25, cycle 2)
 
-- 75/75 questions: `source_type = ORIGINAL`, `verification_status = AUTHORED`
-- `source_ref = 'LearnHub original practice set v1 (authored 2026-12-25)'`
-- `licence = 'LearnHub original — free for learners'`
+- 227 rows total: **174** `ORIGINAL` / `AUTHORED`
+  (`source_ref` = `LearnHub original practice set v1/v2/v3 (authored 2026-12-25)`,
+  `licence = 'LearnHub original — free for learners'`) and **53** `OPEN_SOURCE` /
+  `VERIFIED` imports (below).
 - **0 PYQs imported.** No PYQ claim is made anywhere in the product.
+
+## Cycle 2 source decisions (2026-12-25)
+
+### Imported — quizApp-bil5 (MIT)
+- Source: `github.com/kemalgundogdu/quizApp-bil5`, `src/questions.json`
+  (125 Turkish GK MCQs, MIT (c) 2025 Kemal Gundogdu). Each imported row records
+  `source_url`, `licence = MIT` and the source item id in `source_ref`.
+- Funnel: 125 items -> 100 unique question texts (25 were in-file repeats)
+  -> **53 imported** after translation (TR->EN->HI) and per-item answer
+  verification. The other 47 unique items were quarantined, never imported:
+  internal duplicates/repeats of meaning, one internal answer conflict
+  (most-populous-country: resolved to India per UN 2023 estimates), several
+  source-**wrong** answers (e.g. Atlantic-coast item, oxygen-carrier item,
+  Bosphorus first-bridge item), contested/ambiguous items (largest island
+  nation, baklava origin), and Turkey-specific civic trivia with no transfer
+  value for SSC learners.
+- These 53 rows are `verification_status = VERIFIED` (answer cross-checked
+  by a human reviewer at import); the rest of the file stays out of the bank.
+
+### Examined & not usable in this environment — Aptitude-API (MIT)
+- `github.com/Thiru-kumaran-R/Aptitude-API` (MIT): live per-topic endpoints
+  return one random aptitude question per call (Mongo `$sample`). Bulk
+  harvest needs hundreds of calls; the sandbox cannot reach the host
+  (curl empty, fetch failed) — deferred, **nothing imported**. Retry from an
+  unrestricted network, then solve-verify + dedupe + translate before import.
+
+### Examined & REJECTED for import — official-paper PDF via esenotes (Google Drive)
+- A full SSC CGL Tier-1 paper (12 Sep 2025, Shift 1) was readable, but the
+  PDF embeds the SSC candidate undertaking: personal use only; sharing,
+  distributing or commercial use strictly prohibited. **Link-only; no
+  content imported.** Same caution applies to other aggregator PDFs
+  (prepp, examstocks, etc.): free-to-view is not redistribution permission.
+
+### Excluded — Hugging Face `rasoultilburg/ssc` (GPL-3.0)
+- A social-science causal-language corpus, not SSC exam questions; irrelevant.

@@ -52,3 +52,19 @@ the 28/28 harness ran against.
 - **Vercel production** — auto-deploys on the PR #9 merge; deployment state
   checked via the Vercel connector immediately after merge (result reported
   in the handover message, not back-edited here).
+
+## Cycle 2 verification (2026-12-25)
+
+| Check | Method | Result |
+|---|---|---|
+| Bank counts | SQL group-by on live `ssc_questions` | **227 total** (QUANT 46, REASONING 46, GA 87, ENGLISH 24, COMPUTER 11, STATISTICS 8, TECHNICAL 5); 174 AUTHORED + 53 VERIFIED |
+| Bilingual coverage | SQL coverage query | prompt_hi **203/203 eligible**, options_hi **203/203**, explanation_hi **227/227**; all 24 ENGLISH rows EN-only by design |
+| Language modes UI | jsdom against shipped `app.js` (fake fetch) | **27 PASS, 0 FAIL** — BOTH default, EN/HI/BOTH cycling in run + review, English forced EN, answer retained across switches, preference persisted |
+| Syntax | `node --check` app.js + Edge index.ts | clean |
+| Import pipeline | smoke run on sample JSON incl. duplicate + bad-answer rows | 1 accepted, 2 quarantined; SQL `ON CONFLICT DO NOTHING` emitted |
+| Dedupe evidence | hash-conflict skips observed live | v3: 4 prompts already in bank (ids 47, 50, 57, 160) skipped, 16/20 inserted, then ENGLISH prompt_hi nulled to EN-only convention |
+| Turkish-GK import audit | per-item review of all 125 source items | 53 imported VERIFIED; 47 unique quarantined (dups, conflicts, source-wrong, contested, Turkey-specific) — see `SOURCE_REGISTRY.md` |
+
+Not verified in cycle 2 either: real-browser rendering (no browser in
+sandbox) and Java compilation (no JDK). Edge v7 deploy read-back is subject
+to the same connector truncation caveat as v6.

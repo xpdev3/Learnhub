@@ -162,7 +162,7 @@ function sscShuffle(arr) {
 }
 const sscExamJson = (e) => ({ id: e.id, code: e.code, name: e.name, conductingBody: e.conducting_body, patternNote: e.pattern_note, config: e.config || {}, createdAt: e.created_at });
 function sscQuestionJson(q, reveal) {
-  const base = { id: q.id, examCodes: q.exam_codes || "", subject: q.subject, chapter: q.chapter, topic: q.topic, difficulty: q.difficulty, promptEn: q.prompt_en, promptHi: q.prompt_hi || null, options: q.options || [] };
+  const base = { id: q.id, examCodes: q.exam_codes || "", subject: q.subject, chapter: q.chapter, topic: q.topic, difficulty: q.difficulty, promptEn: q.prompt_en, promptHi: q.prompt_hi || null, options: q.options || [], optionsHi: q.options_hi || null };
   if (reveal) Object.assign(base, { answer: q.answer, explanationEn: q.explanation_en || null, explanationHi: q.explanation_hi || null, sourceType: q.source_type, sourceRef: q.source_ref || null, sourceUrl: q.source_url || null, licence: q.licence || null, verificationStatus: q.verification_status, examYear: q.exam_year ?? null, shift: q.shift || null });
   return base;
 }
@@ -332,6 +332,8 @@ function sscQuestionRow(body) {
   const answer = String(body.answer || "").toUpperCase();
   if (isBlank(promptEn)) return { error: "promptEn is required" };
   if (!Array.isArray(options) || options.length !== 4 || options.some((o) => isBlank(o))) return { error: "options must be 4 non-empty strings" };
+  const optionsHiRaw = body.optionsHi ?? body.options_hi;
+  if (optionsHiRaw !== undefined && optionsHiRaw !== null && (!Array.isArray(optionsHiRaw) || optionsHiRaw.length !== 4 || optionsHiRaw.some((o) => isBlank(o)))) return { error: "optionsHi must be 4 non-empty strings when provided" };
   if (!SSC_LETTERS.includes(answer)) return { error: "answer must be A, B, C or D" };
   const subject = String(body.subject || "QUANT").toUpperCase();
   const difficulty = SSC_DIFFICULTIES.includes(String(body.difficulty || "MEDIUM").toUpperCase()) ? String(body.difficulty).toUpperCase() : "MEDIUM";
@@ -342,7 +344,7 @@ function sscQuestionRow(body) {
     exam_codes: String(body.examCodes ?? body.exam_codes ?? ""),
     subject, chapter: String(body.chapter || ""), topic: String(body.topic || ""), difficulty,
     prompt_en: String(promptEn), prompt_hi: body.promptHi ?? body.prompt_hi ?? null,
-    options: options.map(String), answer,
+    options: options.map(String), options_hi: Array.isArray(optionsHiRaw) ? optionsHiRaw.map(String) : null, answer,
     explanation_en: body.explanationEn ?? body.explanation_en ?? null,
     explanation_hi: body.explanationHi ?? body.explanation_hi ?? null,
     source_type: sourceType, source_ref: body.sourceRef ?? body.source_ref ?? null,

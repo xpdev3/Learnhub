@@ -59,6 +59,10 @@ public class SscQuestion {
     @Column(name = "options", columnDefinition = "jsonb")
     private String options;
 
+    /** JSON array of 4 Hindi option strings (A..D); null when not translated. */
+    @Column(name = "options_hi", columnDefinition = "jsonb")
+    private String optionsHi;
+
     @Column(name = "answer", nullable = false, length = 1)
     private String answer;
 

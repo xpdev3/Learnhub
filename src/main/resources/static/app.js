@@ -1103,13 +1103,21 @@ const SSC_ALL_SUBJECTS = ["QUANT", "REASONING", "ENGLISH", "GA", "COMPUTER", "TE
 const ssc = {
   exams: [], chaptersCache: {}, selectedExam: "", attempt: null, questions: [],
   bookmarked: new Set(), current: 0,
-  lang: localStorage.getItem("lh_ssc_lang") || "EN",
+  lang: ["EN", "HI", "BOTH"].includes(localStorage.getItem("lh_ssc_lang")) ? localStorage.getItem("lh_ssc_lang") : "BOTH",
   responses: {}, marked: new Set(), visited: new Set(), timeSpent: {},
   enteredAt: 0, timerId: null, deadline: 0,
   sectionDeadlines: {}, lockedSections: new Set(),
   saveTimer: null, done: false, practiceTimeUpToast: false, lastResult: null,
 };
-const sscPromptOf = (q) => (ssc.lang === "HI" && q.promptHi ? q.promptHi : q.promptEn) || q.promptEn || "";
+const sscLangOf = (q) => (q && q.subject === "ENGLISH") ? "EN" : (["EN", "HI", "BOTH"].includes(ssc.lang) ? ssc.lang : "BOTH");
+const sscLangLabel = () => ssc.lang === "HI" ? "हिन्दी" : ssc.lang === "EN" ? "English" : "EN + हिन्दी";
+const sscPromptOf = (q) => { const L = sscLangOf(q); return (L === "HI" && q.promptHi ? q.promptHi : q.promptEn) || q.promptEn || ""; };
+const sscExplOf = (q) => {
+  const L = sscLangOf(q);
+  if (L === "HI") return q.explanationHi || q.explanationEn || "";
+  if (L === "BOTH" && q.explanationHi) return q.explanationEn ? `${q.explanationEn} | ${q.explanationHi}` : q.explanationHi;
+  return q.explanationEn || "";
+};
 const sscFmtClock = (totalSec) => {
   const s = Math.max(0, Math.floor(totalSec));
   const m = Math.floor(s / 60), r = s % 60, h = Math.floor(m / 60);
@@ -1408,7 +1416,7 @@ function enterSscRun(attempt, questions, bookmarkedIds) {
   const badge = $("#ssc-mode-badge");
   badge.textContent = attempt.mode === "PRACTICE" ? "Practice mode" : "Examination mode";
   badge.className = "pill " + (attempt.mode === "PRACTICE" ? "pill-ok" : "pill-muted");
-  $("#ssc-lang-toggle").textContent = ssc.lang === "HI" ? "English" : "हिन्दी / EN";
+  $("#ssc-lang-toggle").textContent = sscLangLabel(); const rt2 = $("#ssc-lang-toggle-2"); if (rt2) rt2.textContent = sscLangLabel();
   sscRenderSections();
   sscMarkVisited(ssc.current);
   sscRenderQuestion();
@@ -1495,15 +1503,25 @@ function sscRenderQuestion() {
   sscMarkVisited(ssc.current);
   $("#ssc-q-count").textContent = `Question ${ssc.current + 1} of ${ssc.questions.length}`;
   $("#ssc-q-chips").innerHTML = `<span class="meta-chip">${esc(sscSubjectLabel(q.subject))}</span> <span class="meta-chip">${esc(q.chapter || "")}</span> <span class="meta-chip">${esc(q.topic || "")}</span> <span class="meta-chip">${esc(q.difficulty || "")}</span>`;
-  $("#ssc-q-text").textContent = sscPromptOf(q);
+  const qt = $("#ssc-q-text");
+  if (sscLangOf(q) === "BOTH" && q.promptHi && q.promptEn && q.promptHi !== q.promptEn) {
+    qt.innerHTML = `<span>${esc(q.promptEn)}</span><span class="q-hi">${esc(q.promptHi)}</span>`;
+  } else {
+    qt.textContent = sscPromptOf(q);
+  }
   const opts = $("#ssc-options");
   opts.innerHTML = "";
   const sel = ssc.responses[String(q.id)] || null;
+  const optLang = sscLangOf(q);
   (q.options || []).forEach((opt, i) => {
     const letter = SSC_LETTERS[i];
+    const optHi = optLang !== "EN" && Array.isArray(q.optionsHi) ? q.optionsHi[i] : null;
+    const optMain = optLang === "HI" && optHi ? String(optHi) : String(opt);
+    const optSpan = el("span", { textContent: optMain });
+    if (optLang === "BOTH" && optHi && String(optHi) !== String(opt)) optSpan.append(el("span", { className: "opt-hi", textContent: String(optHi) }));
     const b = el("button", { className: "sim-option" + (sel === letter ? " selected" : ""), type: "button" },
       el("span", { className: "opt-letter", textContent: letter }),
-      el("span", { textContent: String(opt) }));
+      optSpan);
     b.dataset.idx = String(i);
     if (ssc.attempt.mode === "PRACTICE" && q.answer) {
       if (letter === q.answer) b.classList.add("opt-correct");
@@ -1527,7 +1545,7 @@ function sscRenderFeedback() {
   if (!sel) { fb.classList.add("hidden"); fb.innerHTML = ""; return; }
   const ok = sel === q.answer;
   fb.className = "ssc-feedback " + (ok ? "ok" : "bad");
-  fb.innerHTML = `<strong>${ok ? "Correct!" : "Not quite."}</strong> Correct answer: <strong>${esc(q.answer)}</strong>. ${esc(ssc.lang === "HI" ? (q.explanationHi || q.explanationEn || "") : (q.explanationEn || ""))}`;
+  fb.innerHTML = `<strong>${ok ? "Correct!" : "Not quite."}</strong> Correct answer: <strong>${esc(q.answer)}</strong>. ${esc(sscExplOf(q))}`;
 }
 function sscPaletteState(q) {
   const answered = !!ssc.responses[String(q.id)];
@@ -1670,6 +1688,7 @@ async function sscSubmit(auto = false) {
   if (!ssc.attempt || ssc.done) return;
   ssc.done = true;
   sscStopTimer();
+  if (document.fullscreenElement) { try { document.exitFullscreen(); } catch (e) { /* noop */ } }
   $("#ssc-confirm").classList.add("hidden");
   sscAccumulateTime();
   try {
@@ -1745,10 +1764,10 @@ function renderSscResult(data) {
     const item = el("div", { className: "review-item " + cls });
     item.innerHTML = `
       <div class="sim-qmeta"><span>${esc(sscSubjectLabel(q.subject))} · ${esc(q.chapter || "")} · ${esc(q.topic || "")}</span><span class="pill ${cls === "right" ? "pill-ok" : cls === "wrong" ? "pill-bad" : "pill-amber"}">${verdict}</span></div>
-      <p class="qtext">${esc(ssc.lang === "HI" && q.promptHi ? q.promptHi : q.promptEn)}</p>
+      <p class="qtext">${esc(sscPromptOf(q))}${sscLangOf(q) === "BOTH" && q.promptHi && q.promptHi !== q.promptEn ? `<span class="q-hi">${esc(q.promptHi)}</span>` : ""}</p>
       <p class="small">Your answer: <strong>${r.selected ? esc(r.selected) : "— skipped —"}</strong> · Correct answer: <strong>${esc(r.answer)}</strong> · Time on question: ${sscFmtDur(r.timeSpent || 0)}</p>
-      <p class="small muted">Options: ${esc((q.options || []).map((o, i) => `${SSC_LETTERS[i]}. ${o}`).join(" · "))}</p>
-      ${q.explanationEn ? `<div class="expl"><strong>Solution:</strong> ${esc(ssc.lang === "HI" ? (q.explanationHi || q.explanationEn) : q.explanationEn)}</div>` : ""}
+      <p class="small muted">Options: ${esc((q.options || []).map((o, i) => `${SSC_LETTERS[i]}. ${o}`).join(" · "))}${sscLangOf(q) !== "EN" && Array.isArray(q.optionsHi) ? `<br>${esc(q.optionsHi.map((o, i) => `${SSC_LETTERS[i]}. ${o}`).join(" · "))}` : ""}</p>
+      ${q.explanationEn ? `<div class="expl"><strong>Solution:</strong> ${esc(sscExplOf(q))}</div>` : ""}
       ${q.sourceType ? `<p class="small muted">Source: ${esc(q.sourceType)}${q.sourceRef ? " · " + esc(q.sourceRef) : ""}${q.licence ? " · Licence: " + esc(q.licence) : ""}</p>` : ""}`;
     const bmBtn = el("button", { className: "btn btn-ghost btn-small", type: "button", textContent: bookmarked.has(qid) ? "★ Bookmarked" : "☆ Bookmark" });
     bmBtn.addEventListener("click", async () => {
@@ -1849,12 +1868,22 @@ function sscBind() {
   on("#ssc-clear", "click", sscClear);
   on("#ssc-mark", "click", sscMarkNext);
   on("#ssc-bookmark-btn", "click", () => { const q = ssc.questions[ssc.current]; if (q) sscToggleBookmark(q.id); });
-  on("#ssc-lang-toggle", "click", (e) => {
-    ssc.lang = ssc.lang === "HI" ? "EN" : "HI";
+  const sscCycleLang = () => {
+    ssc.lang = ssc.lang === "EN" ? "HI" : ssc.lang === "HI" ? "BOTH" : "EN";
     try { localStorage.setItem("lh_ssc_lang", ssc.lang); } catch (err) { /* noop */ }
-    e.currentTarget.textContent = ssc.lang === "HI" ? "English" : "हिन्दी / EN";
-    sscRenderQuestion();
+    document.querySelectorAll("#ssc-lang-toggle, #ssc-lang-toggle-2").forEach((b) => { b.textContent = sscLangLabel(); });
+    if (ssc.attempt && !ssc.done && !document.getElementById("view-ssc-run")?.classList.contains("hidden")) sscRenderQuestion();
+    else if (ssc.lastResult) renderSscResult(ssc.lastResult);
+  };
+  on("#ssc-lang-toggle", "click", sscCycleLang);
+  on("#ssc-lang-toggle-2", "click", sscCycleLang);
+  on("#ssc-fs-btn", "click", () => {
+    try {
+      if (document.fullscreenElement) { document.exitFullscreen(); }
+      else { const v = document.getElementById("view-ssc-run"); if (v && v.requestFullscreen) v.requestFullscreen(); }
+    } catch (err) { /* fullscreen unsupported */ }
   });
+  on("#ssc-help-btn", "click", () => { const p = $("#ssc-help-panel"); if (p) p.classList.toggle("hidden"); });
   on("#ssc-quit", "click", async () => {
     await sscSaveNow(false);
     sscStopTimer();

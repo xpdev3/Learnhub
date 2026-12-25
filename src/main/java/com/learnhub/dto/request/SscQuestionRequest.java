@@ -11,6 +11,7 @@ public record SscQuestionRequest(
         String promptEn,
         String promptHi,
         List<String> options,
+        List<String> optionsHi,
         String answer,
         String subject,
         String chapter,

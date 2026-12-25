@@ -18,6 +18,8 @@ already in progress.
 |---|---|---|---|
 | Tier I | 60 min | +2 / −0.5 | Reasoning 25 · GA 25 · Quant 25 · English 25 (100 Q, 200 marks) |
 | Tier II Paper-I | 135 min | +3 / −1 | Quant 30 · Reasoning 30 · English 45 · GA 25 · Computer 20 (qualifying) (150 Q, 450 marks) |
+| Tier II Paper-II (Statistics, JSO) | 120 min | +2 / −0.5 | Statistics 100 (100 Q, 200 marks) |
+| Tier II Paper-III (General Studies, AAO) | 120 min | +2 / −0.5 | General Studies 100 (100 Q, 200 marks) |
 
 ### SSC CHSL — Combined Higher Secondary Level
 | Paper | Duration | Marking | Sections (questions) |
@@ -29,7 +31,7 @@ already in progress.
 | Paper | Duration | Marking | Sections (questions) |
 |---|---|---|---|
 | Session 1 | 45 min | +3 / −0 | Quant 20 · Reasoning 20 (40 Q, 120 marks) |
-| Session 2 | 45 min | +3 / −1 | English 30 · GA 25 (55 Q, 165 marks) |
+| Session 2 | 45 min | +3 / −1 | English 25 · GA 25 (50 Q, 150 marks) |
 
 ### SSC GD Constable
 | Paper | Duration | Marking | Sections (questions) |

@@ -16,6 +16,7 @@ public record SscQuestionResponse(
         String promptEn,
         String promptHi,
         List<String> options,
+        List<String> optionsHi,
         String answer,
         String explanationEn,
         String explanationHi,
