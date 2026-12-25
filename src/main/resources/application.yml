@@ -1,5 +1,5 @@
 server:
-  port: 8080
+  port: ${PORT:8080}   # hosting platforms (Render/Railway) inject PORT
   servlet:
     context-path: /
 
@@ -18,12 +18,15 @@ spring:
     url: ${LH_DB_URL:jdbc:mysql://localhost:3306/learnhub?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true}
     username: ${LH_DB_USERNAME:root}
     password: ${LH_DB_PASSWORD:root}
-    driver-class-name: com.mysql.cj.jdbc.Driver
+    # driver-class-name intentionally omitted: Spring infers the driver from
+    # the JDBC URL (MySQL for local defaults, PostgreSQL for Supabase).
 
-  # SQL scripts (schema.sql + sample_data.sql) executed on startup
+  # SQL scripts (schema.sql + sample_data.sql) executed on startup.
+  # Against an ALREADY populated database (e.g. live Supabase) set
+  # LH_SQL_INIT_MODE=never, otherwise seeding fails on duplicate keys.
   sql:
     init:
-      mode: always
+      mode: ${LH_SQL_INIT_MODE:always}
       schema-locations: classpath:schema.sql
       data-locations: classpath:sample_data.sql
 

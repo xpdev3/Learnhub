@@ -1,0 +1,24 @@
+# Render Blueprint — deploys ONLY the Java backend (Docker).
+# The frontend stays on Vercel; after deploy, paste this service's URL into
+# the "Backend API URL" field on the Vercel login page. See DEPLOYMENT.md.
+services:
+  - type: web
+    name: learnhub-backend
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /v3/api-docs
+    envVars:
+      - key: LH_DB_URL
+        value: jdbc:postgresql://db.kcwpjnkthebaejuwxwge.supabase.co:5432/postgres?sslmode=require
+      - key: LH_DB_USERNAME
+        value: postgres
+      - key: LH_DB_PASSWORD
+        sync: false   # set it in the Render dashboard (Supabase DB password) — never commit it
+      - key: LH_JWT_SECRET
+        generateValue: true
+      - key: LH_CORS_ORIGINS
+        value: https://learnhub-devxp1.vercel.app
+      - key: LH_SQL_INIT_MODE
+        value: never   # live DB is already seeded; reseeding would fail on duplicates
