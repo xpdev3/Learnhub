@@ -93,3 +93,24 @@ Date: 2026-12-25.*
   were fixed in v9 — see `VERIFICATION_REPORT.md`.
 - [ ] Real-browser check and Java compile still owed (sandbox limits
   unchanged).
+
+## Cycle 5 (2026-12-25) — 1,000+ in a single pass
+
+- [x] **Bank 1,628** — v6 authored sets (+1,103 net of 1,118 intended; 15
+  content-hash duplicates skipped). 1,575 AUTHORED + 53 VERIFIED. Per
+  subject: QUANT +328 → 446, REASONING +246 → 360, ENGLISH +160 → 232,
+  GA +113 → 228, COMPUTER +77 → 113, STATISTICS +70 → 100,
+  TECHNICAL +109 → 149. See `QUESTION_BANK_REPORT.md`.
+- [x] **Coverage holds** — SQL-verified 1,396/1,396 eligible
+  prompt_hi/options_hi, 1,628/1,628 explanation_hi, 232/232 English EN-only.
+- [x] **Template bug caught pre-ship** — the position-4 rotation case in
+  batches Q-B…T-B2 placed the correct option at C while the answer letter
+  said D (240 rows). Found by per-batch D-key sampling; C↔D swapped in
+  `options`/`options_hi`; all 17 batches re-sampled clean (Q-A unaffected).
+  One duplicate distractor fixed (id 1609) and four ambiguous antonyms
+  de-ambiguated (ids 1187, 1198, 1202, 1213); ENGLISH 160/160 re-read.
+- [x] **Depth** — STATISTICS 100 now matches the CGL Paper-II section size;
+  TECHNICAL 149 vs JE 150 (one hash-duplicate short). Core Tier-I sections
+  (QUANT/REASONING/ENGLISH/GA) comfortably exceed single-paper needs.
+- [ ] Still owed: real-browser check, Java compile, full mechanical diff of
+  deployed Edge v9 vs repo source, Aptitude-API harvest when reachable.

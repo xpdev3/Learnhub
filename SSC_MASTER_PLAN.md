@@ -117,3 +117,22 @@ realistic CBT simulator, and weak-area analytics.
   short), STATISTICS 30 (CGL Paper-II needs 100), COMPUTER 36. Next growth
   targets those sections, then licensed PYQ imports when a reachable
   permissive source appears.
+
+## Cycle 5 update — 1,000+ in a single pass (2026-12-25)
+
+- **Bank 525 -> 1,628** (M1 = 500: **326%**): authored v6 sets only —
+  Quant +328, Reasoning +246, English +160, GA +113, Computer +77,
+  Statistics +70, Technical +109 (1,118 intended, 1,103 net; 15
+  content-hash duplicates skipped). 1,575 AUTHORED + 53 VERIFIED; still
+  **0 PYQs**.
+- Difficulty now E702 / M835 / H91 overall.
+- Bilingual coverage holds at 100% (1,396/1,396 eligible prompts+options,
+  1,628/1,628 explanations) — v6 rows authored bilingually at insert,
+  English section English-only by design.
+- Depth: STATISTICS 100 = CGL Paper-II section size met; TECHNICAL 149
+  (JE CBT-1 needs 150 — one hash-duplicate short, those mocks effectively
+  full-length now); COMPUTER 113. Remaining fidelity bottleneck is
+  per-chapter depth inside long mocks, not section totals. Next: licensed
+  PYQ imports when a reachable permissive source appears (Aptitude-API
+  harvest still deferred — sandbox cannot reach the host), plus chapter-
+  wise authored sets for thin topics.
