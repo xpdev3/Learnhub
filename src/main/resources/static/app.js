@@ -1,0 +1,260 @@
+/* LearnHub SPA — vanilla JS, fetch + Bearer token */
+const API = "/api";
+const TOKEN_KEY = "lh_token";
+const state = { token: localStorage.getItem(TOKEN_KEY), me: null };
+
+const $ = (sel) => document.querySelector(sel);
+const el = (tag, props = {}, ...kids) => {
+  const n = document.createElement(tag);
+  Object.assign(n, props);
+  (kids || []).forEach(k => n.append(k));
+  return n;
+};
+
+async function api(path, { method = "GET", body } = {}) {
+  const headers = { "Content-Type": "application/json" };
+  if (state.token) headers["Authorization"] = "Bearer " + state.token;
+  const res = await fetch(API + path, { method, headers, body: body ? JSON.stringify(body) : undefined });
+  if (res.status === 204) return null;
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.message || data.error || ("HTTP " + res.status));
+  return data;
+}
+
+function toast(msg, type = "") {
+  const t = $("#toast");
+  t.textContent = msg;
+  t.className = "toast " + type;
+  setTimeout(() => t.classList.add("hidden"), 3200);
+}
+
+function show(view) {
+  document.querySelectorAll(".view").forEach(v => v.classList.add("hidden"));
+  $("#view-" + view).classList.remove("hidden");
+  document.querySelectorAll("#nav a").forEach(a => a.classList.toggle("active", a.dataset.view === view));
+}
+
+/* ---------------- AUTH ---------------- */
+async function refreshMe() {
+  if (!state.token) return;
+  try {
+    state.me = await api("/auth/me");
+    $("#auth-status").textContent = `👤 ${state.me.fullName} (${state.me.role.replace("ROLE_", "")}) · ` +
+      `<a href="#" id="logout" style="color:var(--accent)">Logout</a>`;
+    $("#nav-admin").style.display = state.me.role === "ROLE_ADMIN" ? "" : "none";
+    $("#view-auth").classList.add("hidden");
+    renderCourses();
+  } catch {
+    logout();
+  }
+}
+function logout() {
+  state.token = null; state.me = null; localStorage.removeItem(TOKEN_KEY);
+  $("#auth-status").textContent = ""; $("#nav-admin").style.display = "none";
+  show("auth"); $("#view-auth").classList.remove("hidden");
+}
+
+$("#form-login").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  try {
+    const r = await api("/auth/login", { method: "POST", body: {
+      email: $("#login-email").value, password: $("#login-password").value } });
+    state.token = r.token; localStorage.setItem(TOKEN_KEY, r.token);
+    toast("Logged in", "ok");
+    await refreshMe();
+    show("courses");
+  } catch (err) { toast(err.message, "error"); }
+});
+
+$("#form-register").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  try {
+    const r = await api("/auth/register", { method: "POST", body: {
+      fullName: $("#reg-name").value, email: $("#reg-email").value, password: $("#reg-password").value } });
+    state.token = r.token; localStorage.setItem(TOKEN_KEY, r.token);
+    toast("Account created", "ok");
+    await refreshMe();
+    show("courses");
+  } catch (err) { toast(err.message, "error"); }
+});
+
+/* tab switching */
+document.querySelectorAll(".tab").forEach(t => t.addEventListener("click", () => {
+  document.querySelectorAll(".tab").forEach(x => x.classList.remove("active"));
+  t.classList.add("active");
+  const isLogin = t.dataset.tab === "login";
+  $("#form-login").classList.toggle("hidden", !isLogin);
+  $("#form-register").classList.toggle("hidden", isLogin);
+}));
+
+/* ---------------- NAV ---------------- */
+document.querySelectorAll("#nav a").forEach(a => a.addEventListener("click", (e) => {
+  e.preventDefault();
+  const v = a.dataset.view;
+  if (!state.token && v !== "auth") { toast("Please login first", "error"); show("auth"); return; }
+  if (v === "admin" && state.me?.role !== "ROLE_ADMIN") { toast("Admin only", "error"); return; }
+  show(v);
+  if (v === "courses") renderCourses();
+  if (v === "learn") renderLearn();
+  if (v === "quiz") renderQuizCourses();
+  if (v === "admin") renderAdmin();
+}));
+document.addEventListener("click", (e) => { if (e.target.id === "logout") { e.preventDefault(); logout(); } });
+
+/* ---------------- COURSES ---------------- */
+async function renderCourses() {
+  const grid = $("#courses-grid"); grid.innerHTML = "<p class='muted'>Loading…</p>";
+  const courses = await api("/courses");
+  grid.innerHTML = "";
+  courses.forEach(c => {
+    const card = el("div", { className: "card course" },
+      el("span", { className: "badge " + (c.category === "DSA" ? "dsa" : ""), textContent: c.category }),
+      el("h3", { textContent: c.title }),
+      el("p", { className: "muted", textContent: (c.description || "").slice(0, 90) }),
+      el("p", { innerHTML: `<span class="price">₹${c.price}</span> · ${c.lessonCount} lessons` })
+    );
+    if (state.me?.role === "ROLE_STUDENT") {
+      const btn = el("button", { className: "btn primary small", textContent: "Enroll" });
+      btn.onclick = async () => {
+        try { await api("/enrollments", { method: "POST", body: { courseId: c.id } });
+          toast("Enrolled in " + c.title, "ok"); } catch (e2) { toast(e2.message, "error"); }
+      };
+      card.append(btn);
+    }
+    grid.append(card);
+  });
+}
+
+/* ---------------- LEARN ---------------- */
+async function renderLearn() {
+  const list = $("#learn-list"); list.innerHTML = "<p class='muted'>Loading…</p>";
+  const enrollments = await api("/enrollments/me");
+  list.innerHTML = "";
+  if (!enrollments.length) { list.innerHTML = "<p class='muted'>You are not enrolled in any course yet.</p>"; return; }
+  for (const en of enrollments) {
+    const card = el("div", { className: "card enroll" },
+      el("h3", { textContent: en.courseTitle }),
+      el("p", { className: "muted", textContent: `${en.status} · ${en.completedLessons}/${en.totalLessons} lessons` }),
+      (() => { const p = el("div", { className: "progress" }); p.append(el("span", { style: `width:${en.progressPercent}%` })); return p; })()
+    );
+    const btn = el("button", { className: "btn small", textContent: "View lessons" });
+    btn.onclick = () => loadLessons(en);
+    card.append(btn);
+    list.append(card);
+  }
+}
+
+async function loadLessons(en) {
+  const [lessons, progress] = await Promise.all([
+    api(`/courses/${en.courseId}/lessons`),
+    api(`/enrollments/${en.id}/progress`)
+  ]);
+  const done = new Map(progress.map(p => [p.lessonId, p.status]));
+  const wrap = el("div", { className: "card enroll", style: "margin-top:14px" },
+    el("h3", { textContent: "Lessons — " + en.courseTitle }));
+  lessons.forEach(l => {
+    const status = done.get(l.id) || "NOT_STARTED";
+    const row = el("div", { className: "lesson" },
+      el("span", { className: "title", textContent: `${l.position}. ${l.title}` }));
+    const done2 = el("button", { className: "btn small", textContent: status === "COMPLETED" ? "✓ Done" : "Mark done" });
+    done2.onclick = async () => {
+      try {
+        await api(`/enrollments/${en.id}/progress?lessonId=${l.id}`, {
+          method: "POST", body: { status: "COMPLETED", progressPercent: 100 } });
+        toast("Progress saved", "ok"); renderLearn();
+      } catch (e2) { toast(e2.message, "error"); }
+    };
+    row.append(done2); wrap.append(row);
+  });
+  $("#learn-list").append(wrap);
+}
+
+/* ---------------- QUIZ ---------------- */
+async function renderQuizCourses() {
+  const grid = $("#quiz-courses"); grid.innerHTML = "<p class='muted'>Loading…</p>";
+  $("#quiz-panel").innerHTML = "";
+  const enrollments = await api("/enrollments/me");
+  grid.innerHTML = "";
+  enrollments.forEach(en => {
+    const card = el("div", { className: "card course" },
+      el("h3", { textContent: en.courseTitle }),
+      el("p", { className: "muted", textContent: "Attempt the course quiz" }));
+    const btn = el("button", { className: "btn primary small", textContent: "Open quiz" });
+    btn.onclick = () => loadQuiz(en);
+    card.append(btn); grid.append(card);
+  });
+}
+
+async function loadQuiz(en) {
+  const panel = $("#quiz-panel"); panel.innerHTML = "<p class='muted'>Loading quiz…</p>";
+  let quiz;
+  try { quiz = await api(`/quizzes/course/${en.courseId}`); }
+  catch (e) { panel.innerHTML = `<p class='muted'>${e.message}</p>`; return; }
+
+  panel.innerHTML = "";
+  panel.append(el("h3", { textContent: quiz.title }));
+  const startBtn = el("button", { className: "btn primary", textContent: "Start attempt" });
+  panel.append(startBtn);
+  const form = el("div", { style: "margin-top:14px" });
+  panel.append(form);
+
+  startBtn.onclick = async () => {
+    try {
+      const attempt = await api(`/quizzes/${quiz.id}/attempts?enrollmentId=${en.id}`, { method: "POST" });
+      form.innerHTML = "";
+      quiz.questions.forEach((q, i) => {
+        const qBlock = el("div", { className: "card", style: "margin:10px 0;padding:14px" },
+          el("p", { innerHTML: `<strong>${i + 1}.</strong> ${q.prompt}` }));
+        ["A", "B", "C", "D"].forEach(opt => {
+          const label = el("label", { className: "option" });
+          const input = el("input", { type: "radio", name: "q" + q.id, value: opt, style: "width:auto;margin-right:8px" });
+          label.append(input, document.createTextNode(` (${opt}) ${q["option" + opt]}`));
+          qBlock.append(label);
+        });
+        form.append(qBlock);
+      });
+      const submit = el("button", { className: "btn primary", textContent: "Submit answers" });
+      submit.onclick = async () => {
+        const answers = quiz.questions.map(q => {
+          const sel = form.querySelector(`input[name="q${q.id}"]:checked`);
+          return { questionId: q.id, selectedOption: sel ? sel.value : null };
+        });
+        try {
+          const res = await api(`/quizzes/${quiz.id}/attempts/submit`, { method: "POST", body: { attemptId: attempt.id, answers } });
+          showResult(res);
+        } catch (e2) { toast(e2.message, "error"); }
+      };
+      form.append(submit);
+      startBtn.disabled = true;
+    } catch (e2) { toast(e2.message, "error"); }
+  };
+
+  function showResult(res) {
+    form.innerHTML = "";
+    const pass = res.passed
+      ? el("p", { className: "result-pass", textContent: `✓ PASSED — ${res.percentage}%` })
+      : el("p", { className: "result-fail", textContent: `✗ FAILED — ${res.percentage}% (need ${quiz.passingScore}%)` });
+    panel.append(pass);
+    res.results.forEach((r, i) => {
+      panel.append(el("p", { className: "muted", innerHTML: `Q${i + 1}: you chose <b>${r.selectedOption || "—"}</b> — ${r.correct ? "✔ correct" : "✘ wrong (ans: " + r.correctOption + ")"}` }));
+    });
+  }
+}
+
+/* ---------------- ADMIN ---------------- */
+async function renderAdmin() {
+  const grid = $("#admin-stats"); grid.innerHTML = "<p class='muted'>Loading…</p>";
+  const stats = await api("/admin/stats");
+  grid.innerHTML = "";
+  Object.entries(stats).forEach(([k, v]) => {
+    grid.append(el("div", { className: "card" },
+      el("div", { className: "num", textContent: v }),
+      el("div", { className: "label", textContent: k.replace(/([A-Z])/g, " $1") })));
+  });
+}
+
+/* ---------------- BOOT ---------------- */
+(async () => {
+  if (state.token) { await refreshMe(); if (state.me) show("courses"); else show("auth"); }
+  else show("auth");
+})();

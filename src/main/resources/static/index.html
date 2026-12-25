@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>LearnHub — Coaching LMS</title>
+    <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<header class="topbar">
+    <div class="brand">📚 LearnHub</div>
+    <nav id="nav">
+        <a href="#" data-view="courses" class="active">Courses</a>
+        <a href="#" data-view="learn">My Learning</a>
+        <a href="#" data-view="quiz">Quizzes</a>
+        <a href="#" data-view="admin" id="nav-admin" style="display:none">Admin</a>
+    </nav>
+    <div id="auth-status" class="auth-status"></div>
+</header>
+
+<main class="container">
+
+    <!-- AUTH -->
+    <section id="view-auth" class="view">
+        <div class="card auth-card">
+            <h2>Welcome to LearnHub</h2>
+            <p class="muted">Java · JavaScript · DSA coaching. Sign in or create a free student account.</p>
+            <div class="tabs">
+                <button class="tab active" data-tab="login">Login</button>
+                <button class="tab" data-tab="register">Register</button>
+            </div>
+            <form id="form-login" class="auth-form">
+                <input type="email" id="login-email" placeholder="Email" required />
+                <input type="password" id="login-password" placeholder="Password" required />
+                <button type="submit" class="btn primary">Login</button>
+            </form>
+            <form id="form-register" class="auth-form hidden">
+                <input type="text" id="reg-name" placeholder="Full name" required />
+                <input type="email" id="reg-email" placeholder="Email" required />
+                <input type="password" id="reg-password" placeholder="Password (min 8 chars)" minlength="8" required />
+                <button type="submit" class="btn primary">Create account</button>
+            </form>
+            <p class="hint">Demo login — admin: <code>admin@learnhub.com</code> / <code>password</code> · student: <code>aarav@learnhub.com</code> / <code>password</code></p>
+        </div>
+    </section>
+
+    <!-- COURSES -->
+    <section id="view-courses" class="view hidden">
+        <h2>Courses</h2>
+        <div id="courses-grid" class="grid"></div>
+    </section>
+
+    <!-- LEARN -->
+    <section id="view-learn" class="view hidden">
+        <h2>My Learning</h2>
+        <div id="learn-list"></div>
+    </section>
+
+    <!-- QUIZ -->
+    <section id="view-quiz" class="view hidden">
+        <h2>Quizzes</h2>
+        <p class="muted">Pick an enrolled course to attempt its quiz.</p>
+        <div id="quiz-courses" class="grid"></div>
+        <div id="quiz-panel"></div>
+    </section>
+
+    <!-- ADMIN -->
+    <section id="view-admin" class="view hidden">
+        <h2>Platform Statistics</h2>
+        <div id="admin-stats" class="grid stats"></div>
+    </section>
+
+</main>
+
+<div id="toast" class="toast hidden"></div>
+<script src="app.js"></script>
+</body>
+</html>
