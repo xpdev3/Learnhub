@@ -98,6 +98,15 @@ Pre-loaded student accounts (password = **`password`**):
 
 > **Administrator password:** the seeded administrator has a disabled placeholder password hash in `sample_data.sql` — no admin credential is stored in this repo. Set a real BCrypt password hash in your database before first admin login (see the comment at the top of `sample_data.sql`). In the live Supabase deployment, the admin password was set directly in the database.
 
+### Troubleshooting: "HTTP 404" on login
+
+A 404 on login does **not** mean the password is wrong (a wrong password returns **401** from the backend) — it means the request never reached Spring Boot. By default the SPA calls same-origin `POST /api/auth/login`, which works when Spring Boot itself serves the page at **http://localhost:8080**.
+
+The Vercel deployment serves only the static frontend (`src/main/resources/static`); Java/Spring Boot cannot run on Vercel, so `/api/...` there returns 404. To log in:
+
+1. **Local full-stack (recommended):** run the backend with `mvn spring-boot:run` (set `LH_DB_URL`/`LH_DB_USERNAME`/`LH_DB_PASSWORD` to your Supabase Postgres database and `LH_JWT_SECRET` to a long random secret), then open **http://localhost:8080** — not the Vercel URL — and log in with the admin credentials. (On a freshly seeded local DB, first set the admin password hash as described at the top of `sample_data.sql`.)
+2. **Host the backend separately:** deploy Spring Boot (e.g. Render/Railway) with `LH_CORS_ORIGINS=https://learnhub-devxp1.vercel.app` (already included in the defaults), then on the Vercel page enter the backend URL in **Backend API URL** and save, or append `?api=https://your-backend.example.com` to the page URL once.
+
 ---
 
 ## 5. REST API (summary)

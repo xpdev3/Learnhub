@@ -1,5 +1,28 @@
 /* LearnHub SPA — vanilla JS, fetch + Bearer token */
-const API = "/api";
+function resolveApiBase() {
+  // Default: same-origin "/api" (works when Spring Boot serves this page on :8080).
+  // Overrides, in priority order: ?api=<backend-url> query param (saved to
+  // localStorage), localStorage "lh_api_base", window.LH_API_BASE.
+  // Frontend-only hosts (e.g. Vercel static hosting) have no /api backend, so
+  // point this at the separately hosted Spring Boot API, e.g.
+  // https://your-backend.example.com  (a trailing /api is stripped).
+  let base = "";
+  try {
+    const q = new URLSearchParams(location.search).get("api");
+    if (q) localStorage.setItem("lh_api_base", q);
+    base = localStorage.getItem("lh_api_base") || "";
+  } catch (e) { /* localStorage unavailable - fall through to defaults */ }
+  if (!base && window.LH_API_BASE) base = window.LH_API_BASE;
+  if (!base) {
+    const isLocal = location.hostname === "localhost" || location.hostname === "127.0.0.1";
+    // Separate static dev server (e.g. Live Server :5500) -> Spring Boot on :8080.
+    if (isLocal && location.port && location.port !== "8080") base = "http://localhost:8080";
+  }
+  base = String(base || "").replace(/\/+$/, "");
+  if (base.endsWith("/api")) base = base.slice(0, -4);
+  return base + "/api";
+}
+let API = resolveApiBase();
 const TOKEN_KEY = "lh_token";
 const state = { token: localStorage.getItem(TOKEN_KEY), me: null };
 
@@ -14,10 +37,18 @@ const el = (tag, props = {}, ...kids) => {
 async function api(path, { method = "GET", body } = {}) {
   const headers = { "Content-Type": "application/json" };
   if (state.token) headers["Authorization"] = "Bearer " + state.token;
-  const res = await fetch(API + path, { method, headers, body: body ? JSON.stringify(body) : undefined });
+  let res;
+  try {
+    res = await fetch(API + path, { method, headers, body: body ? JSON.stringify(body) : undefined });
+  } catch (e) {
+    throw new Error("Cannot reach the backend at " + API + " - is Spring Boot running? Frontend-only hosting (e.g. Vercel) cannot serve /api: run the backend (mvn spring-boot:run) or set its URL in 'Backend API URL' below.");
+  }
   if (res.status === 204) return null;
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.message || data.error || ("HTTP " + res.status));
+  if (!res.ok) {
+    if (res.status === 404) throw new Error("HTTP 404 - no backend at " + API + path + ". This deployment serves only the frontend; start Spring Boot (http://localhost:8080) or host it separately and set 'Backend API URL' below.");
+    throw new Error(data.message || data.error || ("HTTP " + res.status));
+  }
   return data;
 }
 
@@ -77,6 +108,18 @@ $("#form-register").addEventListener("submit", async (e) => {
     show("courses");
   } catch (err) { toast(err.message, "error"); }
 });
+
+/* backend API URL override (for frontend-only hosting such as Vercel) */
+const apiInput = $("#api-base");
+if (apiInput && $("#api-save")) {
+  apiInput.value = localStorage.getItem("lh_api_base") || "";
+  $("#api-save").addEventListener("click", () => {
+    const v = apiInput.value.trim();
+    if (v) localStorage.setItem("lh_api_base", v); else localStorage.removeItem("lh_api_base");
+    API = resolveApiBase();
+    toast("Backend API URL saved: " + API, "ok");
+  });
+}
 
 /* tab switching */
 document.querySelectorAll(".tab").forEach(t => t.addEventListener("click", () => {

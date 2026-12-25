@@ -24,7 +24,7 @@ import java.util.List;
 @EnableMethodSecurity
 public class SecurityConfig {
 
-    @Value("${spring.cors.allowed-origins:http://localhost:5500,http://localhost:3000}")
+    @Value("${spring.cors.allowed-origins:http://localhost:5500,http://localhost:3000,http://localhost:8080,http://127.0.0.1:5500,https://learnhub-devxp1.vercel.app}")
     private String allowedOrigins;
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
