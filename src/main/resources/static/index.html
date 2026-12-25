@@ -36,6 +36,7 @@
         <a href="#" data-view="courses" class="active">Courses</a>
         <a href="#" data-view="learn" id="nav-learn">My Learning</a>
         <a href="#" data-view="quiz" id="nav-quiz">Quizzes</a>
+        <a href="#" data-view="ssc" id="nav-ssc">SSC Centre</a>
         <a href="#" data-view="admin" id="nav-admin" style="display:none">Admin</a>
     </nav>
     <div class="topbar-actions">
@@ -245,6 +246,174 @@
         </div>
     </section>
 
+    <!-- ============ SSC MOCK TEST CENTRE ============ -->
+    <section id="view-ssc" class="view hidden">
+        <div class="page-head">
+            <h1>SSC Mock Test Centre</h1>
+            <p class="muted">CGL · CHSL · MTS &amp; Havaldar · GD Constable · CPO · JE · Stenographer · Selection Post — full-length mocks in the official pattern, subject / chapter / topic tests, bookmark practice and incorrect-question re-attempts, all inside a realistic CBT simulator.</p>
+        </div>
+        <div id="ssc-resume" class="ssc-resume hidden"></div>
+        <div id="ssc-stats" class="stats-grid"></div>
+        <h2 class="ssc-h2">Choose your exam</h2>
+        <div id="ssc-exams" class="ssc-exam-grid"></div>
+        <div class="ssc-builder card">
+            <h2>Build a test</h2>
+            <div class="builder-grid">
+                <label>Test type
+                    <select id="ssc-kind">
+                        <option value="MOCK">Full-length mock (official pattern)</option>
+                        <option value="SUBJECT">Subject test</option>
+                        <option value="CHAPTER">Chapter test</option>
+                        <option value="TOPIC">Topic test</option>
+                        <option value="DIFFICULTY">Difficulty drill</option>
+                        <option value="INCORRECT">Re-attempt incorrect questions</option>
+                        <option value="BOOKMARK">Bookmark practice</option>
+                        <option value="CUSTOM">Custom mix</option>
+                    </select>
+                </label>
+                <label id="ssc-row-exam">Exam
+                    <select id="ssc-exam-select"></select>
+                </label>
+                <label id="ssc-row-paper" class="hidden">Paper
+                    <select id="ssc-paper-select"></select>
+                </label>
+                <label id="ssc-row-subject">Subject
+                    <select id="ssc-subject"></select>
+                </label>
+                <label id="ssc-row-chapter" class="hidden">Chapter
+                    <select id="ssc-chapter"></select>
+                </label>
+                <label id="ssc-row-topic" class="hidden">Topic
+                    <select id="ssc-topic"></select>
+                </label>
+                <label id="ssc-row-difficulty" class="hidden">Difficulty
+                    <select id="ssc-difficulty">
+                        <option value="">Any difficulty</option>
+                        <option value="EASY">Easy</option>
+                        <option value="MEDIUM">Medium</option>
+                        <option value="HARD">Hard</option>
+                    </select>
+                </label>
+                <label id="ssc-row-count">Questions
+                    <input id="ssc-count" type="number" min="1" max="200" placeholder="Auto from pattern" />
+                </label>
+                <label id="ssc-row-duration">Time (minutes)
+                    <input id="ssc-duration" type="number" min="1" max="600" placeholder="Auto" />
+                </label>
+                <label id="ssc-row-marks">Marks / question
+                    <input id="ssc-marks" type="number" min="0.25" step="0.25" placeholder="Auto" />
+                </label>
+                <label id="ssc-row-negative">Negative marks
+                    <input id="ssc-negative" type="number" min="0" step="0.05" placeholder="Auto" />
+                </label>
+            </div>
+            <div class="builder-foot">
+                <div class="mode-toggle" role="radiogroup" aria-label="Test mode">
+                    <label><input type="radio" name="ssc-mode" value="EXAM" checked /> Examination mode <span class="muted small">(no hints — real CBT feel)</span></label>
+                    <label><input type="radio" name="ssc-mode" value="PRACTICE" /> Practice mode <span class="muted small">(instant feedback &amp; explanations)</span></label>
+                </div>
+                <button id="ssc-start" class="btn btn-primary" type="button">Start test</button>
+            </div>
+            <p id="ssc-build-hint" class="muted small"></p>
+        </div>
+        <div class="ssc-two">
+            <div>
+                <h2 class="ssc-h2">Weak topics to revise</h2>
+                <div id="ssc-weak"></div>
+            </div>
+            <div>
+                <h2 class="ssc-h2">Your recent attempts</h2>
+                <div id="ssc-history"></div>
+            </div>
+        </div>
+        <div id="ssc-admin-import" class="card hidden">
+            <h2>Admin · question-bank import</h2>
+            <p class="muted small">Paste a JSON array of questions — each needs <code>promptEn</code>, <code>options</code> (4 strings), <code>answer</code> (A–D) and ideally <code>subject</code>, <code>chapter</code>, <code>topic</code>, <code>difficulty</code>, <code>explanationEn</code>, <code>sourceType</code> (OFFICIAL_PYQ / DOCUMENTED_PYQ / MEMORY_BASED / OPEN_SOURCE / ORIGINAL) and <code>licence</code>. Exact duplicates (by content hash) are skipped. Only import content you have the right to reuse.</p>
+            <textarea id="ssc-import-text" rows="6" class="ssc-import-text" placeholder='[{"promptEn":"...","options":["..","..","..",".."],"answer":"B","subject":"QUANT","chapter":"Percentage","difficulty":"EASY","explanationEn":"...","sourceType":"ORIGINAL","licence":"LearnHub original"}]'></textarea>
+            <div class="builder-foot">
+                <input type="file" id="ssc-import-file" accept=".json,application/json" aria-label="Or choose a JSON file" />
+                <button id="ssc-import-btn" class="btn btn-primary btn-small" type="button">Import questions</button>
+            </div>
+            <p id="ssc-import-result" class="small muted"></p>
+            <div id="ssc-admin-counts"></div>
+        </div>
+    </section>
+
+    <!-- ============ SSC CBT SIMULATOR ============ -->
+    <section id="view-ssc-run" class="view hidden">
+        <div class="sim-head">
+            <div>
+                <h1 id="ssc-run-title">Mock test</h1>
+                <p class="muted small" id="ssc-run-meta"></p>
+            </div>
+            <div class="sim-head-right">
+                <span id="ssc-mode-badge" class="pill pill-muted"></span>
+                <button id="ssc-lang-toggle" class="btn btn-ghost btn-small" type="button">हिन्दी / EN</button>
+                <div id="ssc-timer" class="sim-timer" role="timer" aria-label="Time remaining">--:--</div>
+                <button id="ssc-quit" class="btn btn-ghost btn-small" type="button">Save &amp; exit</button>
+            </div>
+        </div>
+        <div id="ssc-sections" class="ssc-sections"></div>
+        <div class="sim-layout">
+            <div class="sim-main">
+                <div class="sim-qmeta"><span id="ssc-q-count"></span><span id="ssc-q-chips"></span></div>
+                <h2 id="ssc-q-text" class="sim-qtext"></h2>
+                <div id="ssc-options" class="sim-options" role="radiogroup" aria-label="Answer options"></div>
+                <div id="ssc-feedback" class="ssc-feedback hidden"></div>
+                <div class="sim-actions">
+                    <button id="ssc-prev" class="btn btn-ghost" type="button">← Previous</button>
+                    <button id="ssc-clear" class="btn btn-ghost" type="button">Clear response</button>
+                    <button id="ssc-mark" class="btn btn-ghost" type="button">Mark for review &amp; next</button>
+                    <button id="ssc-bookmark-btn" class="btn btn-ghost" type="button">☆ Bookmark</button>
+                    <span class="spacer"></span>
+                    <button id="ssc-submit-open" class="btn btn-primary" type="button">Submit test</button>
+                    <button id="ssc-next" class="btn btn-primary" type="button">Save &amp; next →</button>
+                </div>
+            </div>
+            <aside class="sim-side">
+                <div class="sim-side-head">
+                    <h3>Question palette</h3>
+                    <span id="ssc-progress-text" class="muted small"></span>
+                </div>
+                <div id="ssc-palette" class="sim-palette"></div>
+                <ul class="pal-legend small">
+                    <li><span class="pal-dot pal-answered"></span> Answered</li>
+                    <li><span class="pal-dot pal-blank"></span> Not answered</li>
+                    <li><span class="pal-dot pal-marked"></span> Marked for review</li>
+                    <li><span class="pal-dot pal-marked-answered"></span> Answered &amp; marked</li>
+                    <li><span class="pal-dot pal-unvisited"></span> Not visited</li>
+                </ul>
+                <p class="muted small" id="ssc-side-meta"></p>
+            </aside>
+        </div>
+        <div id="ssc-confirm" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="ssc-confirm-title">
+            <div class="modal-card">
+                <h2 id="ssc-confirm-title">Submit this test?</h2>
+                <div id="ssc-confirm-counts"></div>
+                <p class="muted small">Once submitted, answers cannot be changed. Your detailed review with explanations opens right after.</p>
+                <div class="modal-actions">
+                    <button id="ssc-confirm-cancel" class="btn btn-ghost" type="button">Keep attempting</button>
+                    <button id="ssc-confirm-submit" class="btn btn-primary" type="button">Submit final</button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ============ SSC RESULT ============ -->
+    <section id="view-ssc-result" class="view hidden">
+        <div class="page-head">
+            <h1 id="ssc-result-title">Result</h1>
+            <p class="muted" id="ssc-result-sub"></p>
+        </div>
+        <div id="ssc-result-body"></div>
+        <div class="result-actions">
+            <button id="ssc-reattempt-wrong" class="btn btn-primary" type="button">Re-attempt incorrect questions</button>
+            <button id="ssc-result-back" class="btn btn-ghost" type="button">Back to SSC centre</button>
+        </div>
+        <h2 class="ssc-h2">Detailed review</h2>
+        <div id="ssc-review-list"></div>
+    </section>
+
     <!-- ============ ADMIN ============ -->
     <section id="view-admin" class="view hidden">
         <div class="page-head">
@@ -288,6 +457,10 @@
     <button type="button" data-view="quiz" class="tabbar-btn" id="tabbar-quiz">
         <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><circle cx="12" cy="12" r="10"></circle><path d="M12 17h.01"></path></svg>
         <span>Quizzes</span>
+    </button>
+    <button type="button" data-view="ssc" class="tabbar-btn" id="tabbar-ssc">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="m9 12 2 2 4-4"></path></svg>
+        <span>SSC Centre</span>
     </button>
     <button type="button" data-view="admin" class="tabbar-btn hidden" id="tabbar-admin">
         <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"></path></svg>

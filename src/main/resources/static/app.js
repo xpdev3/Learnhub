@@ -104,6 +104,10 @@ function showView(view) {
 }
 function navigate(view) {
   if (view === "courses") { showView("courses"); renderCourses(); return; }
+  if (view === "ssc") {
+    if (!state.me) { toast("Log in to enter the SSC Mock Test Centre — your attempts and bookmarks are saved to your account.", "error"); showView("auth"); return; }
+    showView("ssc"); renderSscCentre(); return;
+  }
   if (view === "learn" || view === "quiz") {
     if (!state.me) { toast("Log in to see your learning — it only takes a moment.", "error"); showView("auth"); return; }
     if (state.me.role === "ROLE_ADMIN") {
@@ -1091,6 +1095,801 @@ $("#admin-search").addEventListener("input", (e) => {
   if (!state.adminStudents) return;
   paintAdminStudents(state.adminStudents.filter((s) => !q || `${s.fullName} ${s.email}`.toLowerCase().includes(q)));
 });
+
+
+/* ================= SSC MOCK TEST CENTRE ================= */
+const SSC_LETTERS = ["A", "B", "C", "D"];
+const SSC_ALL_SUBJECTS = ["QUANT", "REASONING", "ENGLISH", "GA", "COMPUTER", "TECHNICAL"];
+const ssc = {
+  exams: [], chaptersCache: {}, selectedExam: "", attempt: null, questions: [],
+  bookmarked: new Set(), current: 0,
+  lang: localStorage.getItem("lh_ssc_lang") || "EN",
+  responses: {}, marked: new Set(), visited: new Set(), timeSpent: {},
+  enteredAt: 0, timerId: null, deadline: 0,
+  sectionDeadlines: {}, lockedSections: new Set(),
+  saveTimer: null, done: false, practiceTimeUpToast: false, lastResult: null,
+};
+const sscPromptOf = (q) => (ssc.lang === "HI" && q.promptHi ? q.promptHi : q.promptEn) || q.promptEn || "";
+const sscFmtClock = (totalSec) => {
+  const s = Math.max(0, Math.floor(totalSec));
+  const m = Math.floor(s / 60), r = s % 60, h = Math.floor(m / 60);
+  const mm = String(h ? m % 60 : m).padStart(2, "0"), ss = String(r).padStart(2, "0");
+  return h ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
+};
+const sscFmtDur = (sec) => {
+  sec = Math.round(sec || 0);
+  if (sec < 60) return sec + "s";
+  const m = Math.floor(sec / 60), r = sec % 60;
+  return r ? `${m}m ${r}s` : `${m}m`;
+};
+const sscSubjectLabel = (s) => ({ QUANT: "Quantitative Aptitude", REASONING: "General Reasoning", ENGLISH: "English", GA: "General Awareness", COMPUTER: "Computer Knowledge", TECHNICAL: "Technical" }[s] || s);
+
+async function renderSscCentre() {
+  if (!$("#ssc-exams")) return;
+  try {
+    if (!ssc.exams.length) ssc.exams = await api("/ssc/exams");
+  } catch (e) { toast(e.message, "error"); return; }
+  sscRenderExamCards();
+  sscPopulateExamSelect();
+  sscBuilderSync();
+  try {
+    const stats = await api("/ssc/stats");
+    sscRenderStats(stats);
+    sscRenderResume(stats);
+    sscRenderWeak(stats.weakChapters || []);
+  } catch (e) { /* stats are best-effort */ }
+  try {
+    const attempts = await api("/ssc/attempts");
+    sscRenderHistory(attempts);
+  } catch (e) { /* best-effort */ }
+  if (state.me?.role === "ROLE_ADMIN") {
+    $("#ssc-admin-import").classList.remove("hidden");
+    sscLoadAdminCounts();
+  } else {
+    $("#ssc-admin-import").classList.add("hidden");
+  }
+}
+function sscRenderExamCards() {
+  const box = $("#ssc-exams");
+  box.innerHTML = "";
+  for (const e of ssc.exams) {
+    const papers = (e.config && e.config.papers) || [];
+    const paperLine = papers.map((p) => `${esc(p.name || "Paper")}: ${((p.sections || []).reduce((a, s) => a + (s.questions || 0), 0))}Q · ${p.durationMinutes || "?"} min · +${p.marksPerQuestion ?? "?"} / −${p.negative ?? "?"}`).join("<br>");
+    const card = el("button", { className: "ssc-exam-card" + (ssc.selectedExam === e.code ? " selected" : ""), type: "button" },
+      el("span", { className: "exam-code", textContent: e.code }),
+      el("h3", { textContent: e.name }),
+      el("p", {}));
+    card.querySelector("p").innerHTML = paperLine + (e.patternNote ? `<br><span class="muted">${esc(e.patternNote)}</span>` : "");
+    card.addEventListener("click", () => { ssc.selectedExam = e.code; sscRenderExamCards(); sscPopulateExamSelect(); sscBuilderSync(); });
+    box.append(card);
+  }
+}
+function sscPopulateExamSelect() {
+  const sel = $("#ssc-exam-select");
+  const prev = sel.value || ssc.selectedExam;
+  sel.innerHTML = ssc.exams.map((e) => `<option value="${esc(e.code)}">${esc(e.name)}</option>`).join("");
+  const want = ssc.exams.some((e) => e.code === prev) ? prev : (ssc.exams[0]?.code || "");
+  sel.value = want;
+  ssc.selectedExam = want;
+}
+const sscExamByCode = (code) => ssc.exams.find((e) => e.code === code) || null;
+function sscPaperOf(code, idx = 0) {
+  const e = sscExamByCode(code);
+  const papers = (e && e.config && e.config.papers) || [];
+  return papers[idx] || papers[0] || null;
+}
+function sscBuilderSync() {
+  const kind = $("#ssc-kind").value;
+  const show = (id, on) => $(id).classList.toggle("hidden", !on);
+  const isPool = ["INCORRECT", "BOOKMARK"].includes(kind);
+  show("#ssc-row-exam", !isPool);
+  show("#ssc-row-paper", kind === "MOCK");
+  show("#ssc-row-subject", ["SUBJECT", "CHAPTER", "TOPIC", "DIFFICULTY", "CUSTOM"].includes(kind));
+  show("#ssc-row-chapter", ["CHAPTER", "TOPIC"].includes(kind));
+  show("#ssc-row-topic", kind === "TOPIC");
+  show("#ssc-row-difficulty", ["DIFFICULTY", "CUSTOM"].includes(kind));
+  show("#ssc-row-count", true);
+  show("#ssc-row-duration", kind !== "MOCK");
+  show("#ssc-row-marks", kind !== "MOCK");
+  show("#ssc-row-negative", kind !== "MOCK");
+  // paper select
+  const exam = sscExamByCode(ssc.selectedExam);
+  const papers = (exam && exam.config && exam.config.papers) || [];
+  const paperSel = $("#ssc-paper-select");
+  paperSel.innerHTML = papers.map((p, i) => `<option value="${i}">${esc(p.name || "Paper " + (i + 1))} — ${((p.sections || []).reduce((a, s) => a + (s.questions || 0), 0))} questions, ${p.durationMinutes || "?"} min</option>`).join("");
+  // subject select
+  const subjSel = $("#ssc-subject");
+  const allowAny = ["DIFFICULTY", "CUSTOM"].includes(kind);
+  if (kind === "MOCK") {
+    // hidden anyway
+  } else {
+    const paper = sscPaperOf(ssc.selectedExam, Number(paperSel.value) || 0);
+    const fromPaper = [...new Set((paper?.sections || []).map((s) => s.subject))];
+    const list = fromPaper.length ? fromPaper : SSC_ALL_SUBJECTS;
+    const prevSubj = subjSel.value;
+    subjSel.innerHTML = (allowAny ? `<option value="">Any subject</option>` : "") + list.map((s) => `<option value="${esc(s)}">${esc(sscSubjectLabel(s))}</option>`).join("");
+    if (list.includes(prevSubj) || (allowAny && prevSubj === "")) subjSel.value = prevSubj;
+    else if (!allowAny) subjSel.value = list[0] || "";
+  }
+  // marks/negative placeholders from pattern
+  const p0 = sscPaperOf(ssc.selectedExam, Number(paperSel.value) || 0);
+  if (p0) {
+    $("#ssc-marks").placeholder = `Auto (+${p0.marksPerQuestion ?? 2})`;
+    $("#ssc-negative").placeholder = `Auto (−${p0.negative ?? 0})`;
+    $("#ssc-duration").placeholder = `Auto (${p0.durationMinutes || 60} min)`;
+  }
+  const hints = {
+    MOCK: "A full paper in the official SSC pattern of the selected exam and paper — question mix, duration, marks and negative marking come from the exam configuration.",
+    SUBJECT: "Only the chosen subject, sampled from the whole question bank for this exam.",
+    CHAPTER: "Focused practice on one chapter of the chosen subject.",
+    TOPIC: "Drill a single topic inside a chapter.",
+    DIFFICULTY: "Questions at one difficulty level (optionally within a subject).",
+    INCORRECT: "Every question you have ever answered incorrectly, gathered from all your submitted tests.",
+    BOOKMARK: "Only the questions you have bookmarked.",
+    CUSTOM: "Mix freely — set marks and negative marking to match any pattern.",
+  };
+  $("#ssc-build-hint").textContent = hints[kind] || "";
+  if (["CHAPTER", "TOPIC"].includes(kind)) sscLoadChapters(kind);
+}
+async function sscLoadChapters(kind) {
+  const exam = ssc.selectedExam, subject = $("#ssc-subject").value;
+  if (!exam || !subject) return;
+  const key = exam + "|" + subject;
+  let data = ssc.chaptersCache[key];
+  if (!data) {
+    try { data = await api("/ssc/chapters?exam=" + encodeURIComponent(exam) + "&subject=" + encodeURIComponent(subject)); ssc.chaptersCache[key] = data; }
+    catch (e) { toast(e.message, "error"); return; }
+  }
+  const entry = (data.subjects || []).find((s) => s.subject === subject);
+  const chapters = entry ? entry.chapters : [];
+  const chSel = $("#ssc-chapter");
+  const prevCh = chSel.value;
+  chSel.innerHTML = chapters.map((c) => `<option value="${esc(c.chapter)}">${esc(c.chapter)} (${c.count})</option>`).join("") || `<option value="">No chapters yet</option>`;
+  if (chapters.some((c) => c.chapter === prevCh)) chSel.value = prevCh;
+  sscSyncTopics(chapters);
+}
+function sscSyncTopics(chapters) {
+  const tSel = $("#ssc-topic");
+  const ch = $("#ssc-chapter").value;
+  const entry = (chapters || []).find((c) => c.chapter === ch);
+  const topics = entry ? entry.topics : [];
+  tSel.innerHTML = topics.map((t) => `<option value="${esc(t.topic)}">${esc(t.topic)} (${t.count})</option>`).join("") || `<option value="">No topics yet</option>`;
+}
+function sscNum(input, fallback = undefined) {
+  const v = Number(input.value);
+  return input.value.trim() !== "" && Number.isFinite(v) ? v : fallback;
+}
+async function sscStartFromBuilder(payload) {
+  const btn = $("#ssc-start");
+  btn.disabled = true;
+  try {
+    const data = await api("/ssc/attempts", { method: "POST", body: payload });
+    enterSscRun(data.attempt, data.questions, data.bookmarkedIds || []);
+    toast("Test started — all the best!", "ok");
+  } catch (e) {
+    toast(e.message, "error");
+  } finally { btn.disabled = false; }
+}
+function sscStart() {
+  const kind = $("#ssc-kind").value;
+  const mode = (document.querySelector('input[name="ssc-mode"]:checked') || {}).value || "EXAM";
+  const body = { testKind: kind, mode };
+  if (!["INCORRECT", "BOOKMARK"].includes(kind)) body.examCode = ssc.selectedExam;
+  if (kind === "MOCK") body.paperIndex = Number($("#ssc-paper-select").value) || 0;
+  const subj = $("#ssc-subject").value;
+  if (["SUBJECT", "CHAPTER", "TOPIC"].includes(kind)) body.subject = subj;
+  if (["DIFFICULTY", "CUSTOM"].includes(kind) && subj) body.subject = subj;
+  if (["CHAPTER", "TOPIC"].includes(kind)) body.chapter = $("#ssc-chapter").value;
+  if (kind === "TOPIC") body.topic = $("#ssc-topic").value;
+  if (kind === "DIFFICULTY") body.difficulty = $("#ssc-difficulty").value || undefined;
+  if (kind === "CUSTOM") {
+    body.difficulty = $("#ssc-difficulty").value || undefined;
+    body.marksPerQuestion = sscNum($("#ssc-marks"));
+    body.negative = sscNum($("#ssc-negative"));
+  }
+  if (kind === "SUBJECT" || kind === "CHAPTER" || kind === "TOPIC") {
+    body.marksPerQuestion = sscNum($("#ssc-marks"));
+    body.negative = sscNum($("#ssc-negative"));
+  }
+  body.count = sscNum($("#ssc-count"));
+  body.durationMinutes = sscNum($("#ssc-duration"));
+  sscStartFromBuilder(body);
+}
+function sscRenderStats(stats) {
+  const box = $("#ssc-stats");
+  const tile = (v, k) => `<div class="stat-card"><span class="stat-v">${v}</span><span class="stat-k">${k}</span></div>`;
+  box.innerHTML = [
+    tile(stats.submittedAttempts ?? 0, "Tests submitted"),
+    tile(stats.inProgressAttempts ?? 0, "In progress"),
+    tile(stats.averageAccuracy != null ? stats.averageAccuracy + "%" : "—", "Avg. accuracy"),
+    tile(stats.bookmarkCount ?? 0, "Bookmarked questions"),
+  ].join("");
+}
+function sscRenderResume(stats) {
+  const box = $("#ssc-resume");
+  const list = stats.inProgress || [];
+  if (!list.length) { box.classList.add("hidden"); box.innerHTML = ""; return; }
+  box.classList.remove("hidden");
+  box.innerHTML = "";
+  for (const a of list) {
+    const row = el("div", { className: "spacer-row" },
+      el("span", {}, el("strong", { textContent: "Resume: " + (a.title || "Untitled test") }),
+        el("span", { className: "muted small", textContent: ` · ${a.examCode || ""} · ${a.totalQuestions} questions · started ${fmtDateTime(a.startedAt)}` })));
+    const btn = el("button", { className: "btn btn-primary btn-small", type: "button", textContent: "Resume test" });
+    btn.addEventListener("click", () => sscOpenAttempt(a.id, true));
+    row.append(btn);
+    box.append(row);
+  }
+}
+function sscRenderWeak(weak) {
+  const box = $("#ssc-weak");
+  if (!weak.length) { box.innerHTML = `<p class="muted">No weak topics detected yet — submit a few tests and LearnHub will point you to the chapters that need revision.</p>`; return; }
+  box.innerHTML = weak.map((w) => `<span class="weak-chip">${esc(w.subject)} · ${esc(w.chapter)} <strong>${esc(w.accuracy)}%</strong> accuracy over ${w.attempted} questions</span>`).join("");
+}
+function sscRenderHistory(attempts) {
+  const box = $("#ssc-history");
+  if (!attempts.length) { box.innerHTML = `<p class="muted">No tests yet. Build your first test above and it will appear here.</p>`; return; }
+  box.innerHTML = "";
+  for (const a of attempts.slice(0, 15)) {
+    const statusPill = a.status === "SUBMITTED" ? `<span class="pill pill-ok">Submitted</span>` : `<span class="pill pill-amber">In progress</span>`;
+    const scoreTxt = a.status === "SUBMITTED" ? ` · Score <strong>${a.score ?? 0}</strong>/${a.maxScore ?? 0} · Accuracy ${a.accuracy ?? 0}%` : "";
+    const item = el("button", { className: "hist-item", type: "button" },
+      el("span", { className: "hist-title", textContent: a.title || "Untitled test" }),
+      el("span", { className: "hist-meta", textContent: `${a.examCode || ""} · ${a.testKind || ""} · ${a.mode || ""} · ${a.totalQuestions} questions${scoreTxt.replace(/<[^>]+>/g, "")} · ${fmtDateTime(a.startedAt)}` }),
+      el("span", { className: "spacer" }));
+    item.insertAdjacentHTML("beforeend", statusPill);
+    item.addEventListener("click", () => sscOpenAttempt(a.id, a.status !== "SUBMITTED"));
+    box.append(item);
+  }
+}
+async function sscOpenAttempt(id, resume) {
+  try {
+    const data = await api("/ssc/attempts/" + id);
+    if (data.attempt.status === "SUBMITTED") renderSscResult(data);
+    else enterSscRun(data.attempt, data.questions, data.bookmarkedIds || []);
+  } catch (e) { toast(e.message, "error"); }
+}
+
+/* ---------- Simulator ---------- */
+function sscBackupKey(id) { return "lh_ssc_attempt_" + id; }
+function sscSectionsOf() {
+  const order = [], map = {};
+  ssc.questions.forEach((q, i) => {
+    const key = q.subject || "—";
+    if (!map[key]) { map[key] = []; order.push(key); }
+    map[key].push(i);
+  });
+  return order.map((s) => ({ subject: s, indexes: map[s] }));
+}
+function sscSectionalMinutes() {
+  const cfg = ssc.attempt?.summary?.config || {};
+  return cfg.sectionalMinutes || null;
+}
+function sscCurrentSection() {
+  const secs = sscSectionsOf();
+  return secs.findIndex((s) => s.indexes.includes(ssc.current));
+}
+function enterSscRun(attempt, questions, bookmarkedIds) {
+  sscStopTimer();
+  ssc.attempt = attempt;
+  ssc.questions = questions || [];
+  ssc.bookmarked = new Set((bookmarkedIds || []).map(Number));
+  ssc.current = 0;
+  ssc.responses = {};
+  for (const [k, v] of Object.entries(attempt.responses || {})) if (v) ssc.responses[String(k)] = v;
+  ssc.marked = new Set((attempt.marked || []).map(Number));
+  ssc.visited = new Set((attempt.visited || []).map(Number));
+  ssc.timeSpent = {};
+  for (const [k, v] of Object.entries(attempt.timeSpent || {})) ssc.timeSpent[String(k)] = Number(v) || 0;
+  ssc.sectionDeadlines = {};
+  ssc.lockedSections = new Set();
+  ssc.done = false;
+  ssc.practiceTimeUpToast = false;
+  ssc.deadline = new Date(attempt.startedAt).getTime() + (attempt.durationSeconds || 3600) * 1000;
+  // Restore a newer local backup if present (interruption safety net).
+  try {
+    const raw = localStorage.getItem(sscBackupKey(attempt.id));
+    if (raw) {
+      const b = JSON.parse(raw);
+      if (b.savedAt > new Date(attempt.updatedAt || 0).getTime()) {
+        ssc.responses = b.responses || ssc.responses;
+        ssc.marked = new Set(b.marked || []);
+        ssc.visited = new Set(b.visited || []);
+        ssc.timeSpent = b.timeSpent || ssc.timeSpent;
+        ssc.sectionDeadlines = b.sectionDeadlines || {};
+        ssc.lockedSections = new Set(b.lockedSections || []);
+        if (Number.isInteger(b.current) && b.current >= 0 && b.current < ssc.questions.length) ssc.current = b.current;
+      }
+    }
+  } catch (e) { /* ignore corrupt backup */ }
+  $("#ssc-run-title").textContent = attempt.title || "Mock test";
+  const cfg = attempt.summary?.config || {};
+  $("#ssc-run-meta").textContent = `${attempt.examCode || ""} · ${attempt.testKind || ""} · ${attempt.totalQuestions} questions · +${cfg.marksPerQuestion ?? "?"} / −${cfg.negative ?? "?"}${cfg.paperName ? " · " + cfg.paperName : ""}`;
+  const badge = $("#ssc-mode-badge");
+  badge.textContent = attempt.mode === "PRACTICE" ? "Practice mode" : "Examination mode";
+  badge.className = "pill " + (attempt.mode === "PRACTICE" ? "pill-ok" : "pill-muted");
+  $("#ssc-lang-toggle").textContent = ssc.lang === "HI" ? "English" : "हिन्दी / EN";
+  sscRenderSections();
+  sscMarkVisited(ssc.current);
+  sscRenderQuestion();
+  sscRenderPalette();
+  sscTouchQuestionTime();
+  showView("ssc-run");
+  ssc.timerId = setInterval(sscTick, 500);
+  sscTick();
+}
+function sscStopTimer() { if (ssc.timerId) { clearInterval(ssc.timerId); ssc.timerId = null; } }
+function sscSectionDeadline(secs, si) {
+  const mins = sscSectionalMinutes();
+  if (!mins) return null;
+  if (!ssc.sectionDeadlines[si]) {
+    ssc.sectionDeadlines[si] = Date.now() + mins * 60 * 1000;
+    sscSaveLocal();
+  }
+  return ssc.sectionDeadlines[si];
+}
+function sscTick() {
+  if (!ssc.attempt || ssc.done) return;
+  const now = Date.now();
+  const overall = Math.max(0, Math.floor((ssc.deadline - now) / 1000));
+  const secs = sscSectionsOf();
+  const si = sscCurrentSection();
+  let shown = overall;
+  let sectionLeft = null;
+  if (sscSectionalMinutes() && si >= 0) {
+    const dl = sscSectionDeadline(secs, si);
+    sectionLeft = Math.max(0, Math.floor((dl - now) / 1000));
+    shown = Math.min(overall, sectionLeft);
+    if (sectionLeft <= 0 && !ssc.lockedSections.has(si)) {
+      ssc.lockedSections.add(si);
+      sscAccumulateTime();
+      const next = secs.findIndex((s, i) => i > si && !ssc.lockedSections.has(i));
+      toast(`Section “${secs[si].subject}” time is over — moving on.`, "error");
+      if (next >= 0) { sscGoTo(secs[next].indexes[0]); }
+      else if (ssc.attempt.mode !== "PRACTICE") { sscSubmit(true); return; }
+      else toast("All section timers are over — submit when ready.", "ok");
+    }
+  }
+  const t = $("#ssc-timer");
+  t.textContent = sscFmtClock(shown);
+  t.classList.toggle("low", shown <= 60);
+  const answered = Object.keys(ssc.responses).filter((k) => ssc.responses[k]).length;
+  $("#ssc-progress-text").textContent = `${answered} answered · ${ssc.marked.size} marked`;
+  $("#ssc-side-meta").textContent = `Overall time left: ${sscFmtClock(overall)}${sectionLeft !== null ? ` · Section time left: ${sscFmtClock(sectionLeft)}` : ""}`;
+  if (overall <= 0) {
+    if (ssc.attempt.mode !== "PRACTICE") { sscSubmit(true); }
+    else if (!ssc.practiceTimeUpToast) { ssc.practiceTimeUpToast = true; toast("Time is up — in practice mode you can keep going and submit when ready.", "ok"); }
+  }
+}
+function sscRenderSections() {
+  const box = $("#ssc-sections");
+  const secs = sscSectionsOf();
+  box.innerHTML = "";
+  box.classList.toggle("hidden", secs.length < 2);
+  secs.forEach((sec, si) => {
+    const active = sec.indexes.includes(ssc.current);
+    const locked = ssc.lockedSections.has(si);
+    const b = el("button", { className: "ssc-section-tab" + (active ? " active" : "") + (locked ? " locked" : ""), type: "button", textContent: `${sscSubjectLabel(sec.subject)} (${sec.indexes.length})${locked ? " · locked" : ""}` });
+    b.addEventListener("click", () => {
+      if (locked) { toast("This section's time is over and it is locked.", "error"); return; }
+      sscGoTo(sec.indexes[0]);
+    });
+    box.append(b);
+  });
+}
+function sscMarkVisited(i) {
+  const q = ssc.questions[i];
+  if (q) ssc.visited.add(q.id);
+}
+function sscTouchQuestionTime() { ssc.enteredAt = Date.now(); }
+function sscAccumulateTime() {
+  const q = ssc.questions[ssc.current];
+  if (!q || !ssc.enteredAt) return;
+  const add = Math.round((Date.now() - ssc.enteredAt) / 1000);
+  if (add > 0) ssc.timeSpent[String(q.id)] = (ssc.timeSpent[String(q.id)] || 0) + add;
+  ssc.enteredAt = Date.now();
+}
+function sscRenderQuestion() {
+  const q = ssc.questions[ssc.current];
+  if (!q) return;
+  sscMarkVisited(ssc.current);
+  $("#ssc-q-count").textContent = `Question ${ssc.current + 1} of ${ssc.questions.length}`;
+  $("#ssc-q-chips").innerHTML = `<span class="meta-chip">${esc(sscSubjectLabel(q.subject))}</span> <span class="meta-chip">${esc(q.chapter || "")}</span> <span class="meta-chip">${esc(q.topic || "")}</span> <span class="meta-chip">${esc(q.difficulty || "")}</span>`;
+  $("#ssc-q-text").textContent = sscPromptOf(q);
+  const opts = $("#ssc-options");
+  opts.innerHTML = "";
+  const sel = ssc.responses[String(q.id)] || null;
+  (q.options || []).forEach((opt, i) => {
+    const letter = SSC_LETTERS[i];
+    const b = el("button", { className: "sim-option" + (sel === letter ? " selected" : ""), type: "button" },
+      el("span", { className: "opt-letter", textContent: letter }),
+      el("span", { textContent: String(opt) }));
+    b.dataset.idx = String(i);
+    if (ssc.attempt.mode === "PRACTICE" && q.answer) {
+      if (letter === q.answer) b.classList.add("opt-correct");
+      if (sel === letter && sel !== q.answer) b.classList.add("opt-wrong");
+    }
+    opts.append(b);
+  });
+  sscRenderFeedback();
+  const bm = $("#ssc-bookmark-btn");
+  bm.textContent = ssc.bookmarked.has(q.id) ? "★ Bookmarked" : "☆ Bookmark";
+  $("#ssc-prev").disabled = ssc.current === 0;
+  $("#ssc-next").textContent = ssc.current === ssc.questions.length - 1 ? "Save · last question" : "Save & next →";
+  sscRenderSections();
+  sscRenderPalette();
+}
+function sscRenderFeedback() {
+  const fb = $("#ssc-feedback");
+  const q = ssc.questions[ssc.current];
+  if (!q || ssc.attempt.mode !== "PRACTICE" || !q.answer) { fb.classList.add("hidden"); fb.innerHTML = ""; return; }
+  const sel = ssc.responses[String(q.id)] || null;
+  if (!sel) { fb.classList.add("hidden"); fb.innerHTML = ""; return; }
+  const ok = sel === q.answer;
+  fb.className = "ssc-feedback " + (ok ? "ok" : "bad");
+  fb.innerHTML = `<strong>${ok ? "Correct!" : "Not quite."}</strong> Correct answer: <strong>${esc(q.answer)}</strong>. ${esc(ssc.lang === "HI" ? (q.explanationHi || q.explanationEn || "") : (q.explanationEn || ""))}`;
+}
+function sscPaletteState(q) {
+  const answered = !!ssc.responses[String(q.id)];
+  const marked = ssc.marked.has(q.id);
+  if (marked && answered) return "pal-marked-answered";
+  if (marked) return "pal-marked";
+  if (answered) return "pal-answered";
+  if (ssc.visited.has(q.id)) return "pal-blank";
+  return "pal-unvisited";
+}
+function sscRenderPalette() {
+  const box = $("#ssc-palette");
+  if (!box) return;
+  box.innerHTML = "";
+  const si = sscCurrentSection();
+  const secs = sscSectionsOf();
+  const indexes = si >= 0 ? secs[si].indexes : ssc.questions.map((_, i) => i);
+  const locked = si >= 0 && ssc.lockedSections.has(si);
+  for (const gi of indexes) {
+    const q = ssc.questions[gi];
+    const b = el("button", { className: `pal-btn ${sscPaletteState(q)}` + (gi === ssc.current ? " current" : "") + (locked ? " locked" : ""), type: "button", textContent: String(gi + 1), title: `Question ${gi + 1} — ${q.subject || ""}` });
+    b.addEventListener("click", () => { if (!locked) sscGoTo(gi); else toast("This section is locked.", "error"); });
+    box.append(b);
+  }
+}
+function sscGoTo(i) {
+  if (i < 0 || i >= ssc.questions.length) return;
+  const si = sscCurrentSection();
+  const targetQ = ssc.questions[i];
+  const targetSec = sscSectionsOf().findIndex((s) => s.indexes.includes(i));
+  if (targetSec !== si && ssc.lockedSections.has(si) && sscSectionalMinutes()) { /* leaving locked handled by timer */ }
+  if (ssc.lockedSections.has(targetSec) && sscSectionalMinutes()) { toast("That section is locked — its time is over.", "error"); return; }
+  sscAccumulateTime();
+  ssc.current = i;
+  sscMarkVisited(i);
+  sscRenderQuestion();
+  sscTouchQuestionTime();
+  sscScheduleSave();
+  if (targetQ) { /* noop */ }
+}
+function sscSelectOption(i) {
+  const q = ssc.questions[ssc.current];
+  if (!q) return;
+  ssc.responses[String(q.id)] = SSC_LETTERS[i];
+  sscRenderQuestion();
+  sscScheduleSave();
+}
+function sscClear() {
+  const q = ssc.questions[ssc.current];
+  if (!q) return;
+  delete ssc.responses[String(q.id)];
+  sscRenderQuestion();
+  sscScheduleSave();
+}
+function sscMarkNext() {
+  const q = ssc.questions[ssc.current];
+  if (q) ssc.marked.add(q.id);
+  if (ssc.current < ssc.questions.length - 1) sscGoTo(ssc.current + 1);
+  else { sscRenderQuestion(); sscScheduleSave(); }
+}
+async function sscToggleBookmark(qid) {
+  try {
+    if (ssc.bookmarked.has(qid)) {
+      await api("/ssc/bookmarks/" + qid, { method: "DELETE" });
+      ssc.bookmarked.delete(qid);
+      toast("Bookmark removed.");
+    } else {
+      await api("/ssc/bookmarks", { method: "POST", body: { questionId: qid } });
+      ssc.bookmarked.add(qid);
+      toast("Bookmarked — find it anytime under Bookmark practice.", "ok");
+    }
+    sscRenderQuestion();
+  } catch (e) { toast(e.message, "error"); }
+}
+function sscSaveLocal() {
+  if (!ssc.attempt) return;
+  try {
+    localStorage.setItem(sscBackupKey(ssc.attempt.id), JSON.stringify({
+      responses: ssc.responses, marked: [...ssc.marked], visited: [...ssc.visited],
+      timeSpent: ssc.timeSpent, current: ssc.current,
+      sectionDeadlines: ssc.sectionDeadlines, lockedSections: [...ssc.lockedSections],
+      savedAt: Date.now(),
+    }));
+  } catch (e) { /* storage unavailable */ }
+}
+function sscScheduleSave() {
+  sscSaveLocal();
+  clearTimeout(ssc.saveTimer);
+  ssc.saveTimer = setTimeout(() => sscSaveNow(false), 700);
+}
+async function sscSaveNow(beacon) {
+  if (!ssc.attempt || ssc.done) return true;
+  sscAccumulateTime();
+  const payload = {
+    responses: ssc.responses, marked: [...ssc.marked], visited: [...ssc.visited], timeSpent: ssc.timeSpent,
+  };
+  sscSaveLocal();
+  if (beacon) {
+    try {
+      fetch(API + "/ssc/attempts/" + ssc.attempt.id + "/progress", {
+        method: "POST", keepalive: true,
+        headers: { "Content-Type": "application/json", ...(state.token ? { Authorization: "Bearer " + state.token } : {}) },
+        body: JSON.stringify(payload),
+      });
+    } catch (e) { /* best effort */ }
+    return true;
+  }
+  try {
+    const updated = await api("/ssc/attempts/" + ssc.attempt.id + "/progress", { method: "POST", body: payload });
+    if (updated) ssc.attempt = { ...ssc.attempt, updatedAt: updated.updatedAt };
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+function sscCounts() {
+  let answered = 0, markedAnswered = 0;
+  for (const q of ssc.questions) {
+    const has = !!ssc.responses[String(q.id)];
+    if (has) answered++;
+    if (has && ssc.marked.has(q.id)) markedAnswered++;
+  }
+  const total = ssc.questions.length;
+  const markedOnly = ssc.marked.size - markedAnswered;
+  const notAnswered = ssc.visited.size - answered - Math.max(0, markedOnly);
+  const notVisited = total - ssc.visited.size;
+  return { total, answered, markedAnswered, markedOnly: Math.max(0, markedOnly), notAnswered: Math.max(0, notAnswered), notVisited: Math.max(0, notVisited) };
+}
+function sscOpenConfirm() {
+  sscAccumulateTime();
+  const c = sscCounts();
+  $("#ssc-confirm-counts").innerHTML =
+    `<span>Answered</span><strong>${c.answered}</strong>` +
+    `<span>Marked for review</span><strong>${c.markedOnly + c.markedAnswered}</strong>` +
+    `<span>Visited, not answered</span><strong>${c.notAnswered}</strong>` +
+    `<span>Not visited</span><strong>${c.notVisited}</strong>`;
+  $("#ssc-confirm").classList.remove("hidden");
+}
+async function sscSubmit(auto = false) {
+  if (!ssc.attempt || ssc.done) return;
+  ssc.done = true;
+  sscStopTimer();
+  $("#ssc-confirm").classList.add("hidden");
+  sscAccumulateTime();
+  try {
+    const data = await api("/ssc/attempts/" + ssc.attempt.id + "/submit", {
+      method: "POST",
+      body: { responses: ssc.responses, marked: [...ssc.marked], visited: [...ssc.visited], timeSpent: ssc.timeSpent },
+    });
+    try { localStorage.removeItem(sscBackupKey(ssc.attempt.id)); } catch (e) { /* noop */ }
+    ssc.lastResult = data;
+    renderSscResult(data);
+    toast(auto ? "Time up — your test was submitted automatically." : "Submitted! Here's your detailed review.", "ok");
+  } catch (e) {
+    ssc.done = false;
+    if (ssc.attempt) { ssc.timerId = setInterval(sscTick, 500); }
+    toast(e.message, "error");
+  }
+}
+
+/* ---------- Results ---------- */
+function renderSscResult(data) {
+  const a = data.attempt;
+  ssc.lastResult = data;
+  const results = new Map((data.results || a.summary?.review || []).map((r) => [r.questionId, r]));
+  const qById = new Map((data.questions || []).map((q) => [q.id, q]));
+  $("#ssc-result-title").textContent = a.title || "Result";
+  $("#ssc-result-sub").textContent = `${a.examCode || ""} · ${a.testKind || ""} · ${a.mode === "PRACTICE" ? "Practice mode" : "Examination mode"} · submitted ${fmtDateTime(a.submittedAt)}`;
+  const max = a.maxScore ?? 0;
+  const pct = max > 0 ? Math.max(0, Math.min(100, ((a.score ?? 0) / max) * 100)) : 0;
+  const circ = 2 * Math.PI * 52;
+  const summary = a.summary || {};
+  const totalTime = Object.values(ssc.timeSpent || {}).reduce((x, y) => x + (Number(y) || 0), 0);
+  const tile = (v, k) => `<div class="ssc-stat"><div class="v">${v}</div><div class="k">${k}</div></div>`;
+  let html = `<div class="ssc-result-grid">
+    <div class="ssc-ring-wrap">
+      <svg viewBox="0 0 120 120" width="150" height="150" role="img" aria-label="Score ${pct.toFixed(1)} percent">
+        <circle cx="60" cy="60" r="52" fill="none" stroke="var(--surface-2)" stroke-width="11"></circle>
+        <circle cx="60" cy="60" r="52" fill="none" stroke="var(--accent)" stroke-width="11" stroke-linecap="round" stroke-dasharray="${circ.toFixed(1)}" stroke-dashoffset="${(circ * (1 - pct / 100)).toFixed(1)}" transform="rotate(-90 60 60)"></circle>
+        <text x="60" y="58" text-anchor="middle" font-size="24" font-weight="700" fill="var(--ink)">${Math.round(pct)}%</text>
+        <text x="60" y="78" text-anchor="middle" font-size="10.5" fill="var(--muted)">of max score</text>
+      </svg>
+      <p class="muted small">Score is shown only against your paper's maximum — no ranks or percentiles are fabricated; comparisons appear only when real cohort data exists.</p>
+      <p><strong>${a.score ?? 0}</strong> / ${max} marks</p>
+    </div>
+    <div>
+      <div class="ssc-stats-grid">
+        ${tile(`${a.score ?? 0} / ${max}`, "Score")}
+        ${tile((a.accuracy ?? 0) + "%", "Accuracy")}
+        ${tile(a.correctCount ?? 0, "Correct")}
+        ${tile(a.incorrectCount ?? 0, "Incorrect")}
+        ${tile(a.skippedCount ?? 0, "Skipped")}
+        ${tile("−" + (a.negativeMarks ?? 0), "Negative marks")}
+        ${tile(sscFmtDur(a.timeUsedSeconds ?? totalTime), "Time spent")}
+        ${tile(a.totalQuestions ?? 0, "Questions")}
+      </div>
+      <h2 class="ssc-h2">Subject breakdown</h2>
+      ${sscBreakdownHtml(summary.bySubject || {})}
+      <h2 class="ssc-h2">Revision recommendations</h2>
+      ${sscRecommendationsHtml(summary, a)}
+    </div>
+  </div>`;
+  $("#ssc-result-body").innerHTML = html;
+  // Review list
+  const list = $("#ssc-review-list");
+  list.innerHTML = "";
+  const order = a.questionIds && a.questionIds.length ? a.questionIds : [...qById.keys()];
+  const bookmarked = new Set((data.bookmarkedIds || ssc.bookmarked || []).map(Number));
+  for (const qid of order) {
+    const q = qById.get(qid);
+    const r = results.get(qid);
+    if (!q || !r) continue;
+    const verdict = r.selected == null ? "Skipped" : r.correct ? "Correct" : "Incorrect";
+    const cls = r.selected == null ? "skipped" : r.correct ? "right" : "wrong";
+    const item = el("div", { className: "review-item " + cls });
+    item.innerHTML = `
+      <div class="sim-qmeta"><span>${esc(sscSubjectLabel(q.subject))} · ${esc(q.chapter || "")} · ${esc(q.topic || "")}</span><span class="pill ${cls === "right" ? "pill-ok" : cls === "wrong" ? "pill-bad" : "pill-amber"}">${verdict}</span></div>
+      <p class="qtext">${esc(ssc.lang === "HI" && q.promptHi ? q.promptHi : q.promptEn)}</p>
+      <p class="small">Your answer: <strong>${r.selected ? esc(r.selected) : "— skipped —"}</strong> · Correct answer: <strong>${esc(r.answer)}</strong> · Time on question: ${sscFmtDur(r.timeSpent || 0)}</p>
+      <p class="small muted">Options: ${esc((q.options || []).map((o, i) => `${SSC_LETTERS[i]}. ${o}`).join(" · "))}</p>
+      ${q.explanationEn ? `<div class="expl"><strong>Solution:</strong> ${esc(ssc.lang === "HI" ? (q.explanationHi || q.explanationEn) : q.explanationEn)}</div>` : ""}
+      ${q.sourceType ? `<p class="small muted">Source: ${esc(q.sourceType)}${q.sourceRef ? " · " + esc(q.sourceRef) : ""}${q.licence ? " · Licence: " + esc(q.licence) : ""}</p>` : ""}`;
+    const bmBtn = el("button", { className: "btn btn-ghost btn-small", type: "button", textContent: bookmarked.has(qid) ? "★ Bookmarked" : "☆ Bookmark" });
+    bmBtn.addEventListener("click", async () => {
+      try {
+        if (bookmarked.has(qid)) { await api("/ssc/bookmarks/" + qid, { method: "DELETE" }); bookmarked.delete(qid); }
+        else { await api("/ssc/bookmarks", { method: "POST", body: { questionId: qid } }); bookmarked.add(qid); }
+        bmBtn.textContent = bookmarked.has(qid) ? "★ Bookmarked" : "☆ Bookmark";
+      } catch (e) { toast(e.message, "error"); }
+    });
+    item.append(bmBtn);
+    list.append(item);
+  }
+  showView("ssc-result");
+}
+function sscBreakdownHtml(bySubject) {
+  const entries = Object.entries(bySubject || {});
+  if (!entries.length) return `<p class="muted">No subject data recorded for this test.</p>`;
+  return entries.map(([subj, s]) => {
+    const acc = s.attempted ? Math.round((s.correct * 100) / s.attempted) : 0;
+    const weak = s.attempted >= 3 && acc < 60;
+    return `<div class="bar-row">
+      <div class="bar-label"><span>${esc(sscSubjectLabel(subj))}</span><span>${s.correct} correct · ${s.incorrect} wrong · ${s.skipped} skipped · <strong>${acc}%</strong></span></div>
+      <div class="bar-track"><div class="bar-fill${weak ? " weak" : ""}" style="width:${acc}%"></div></div>
+    </div>`;
+  }).join("");
+}
+function sscRecommendationsHtml(summary, a) {
+  const byChapter = Object.entries(summary.byChapter || {})
+    .map(([k, v]) => ({ key: k, ...v }))
+    .filter((c) => c.attempted >= 3)
+    .map((c) => ({ ...c, acc: Math.round((c.correct * 100) / Math.max(1, c.attempted)) }))
+    .sort((x, y) => x.acc - y.acc);
+  const weak = byChapter.filter((c) => c.acc < 60).slice(0, 5);
+  const strong = byChapter.filter((c) => c.acc >= 80).slice(0, 3);
+  let html = "";
+  if (weak.length) {
+    html += `<p>Revise these first — your accuracy here is below 60%:</p>` + weak.map((c) => `<span class="weak-chip">${esc(c.key)} <strong>${c.acc}%</strong></span>`).join("");
+    html += `<p class="small muted">Tip: open these chapters from the test builder (Chapter test) in Practice mode to read the solution after every question.</p>`;
+  } else {
+    html += `<p class="muted">No chapter is below 60% accuracy yet (among chapters with at least 3 attempts).`;
+    if ((a.incorrectCount || 0) > 0) html += ` Re-attempt the ${a.incorrectCount} incorrect question(s) below to lock the concepts in.</p>`;
+    else html += ` Clean sheet — increase difficulty or try a full-length mock!</p>`;
+  }
+  if (strong.length) html += `<p class="small">Strongest areas: ` + strong.map((c) => `${esc(c.key)} (${c.acc}%)`).join(" · ") + `</p>`;
+  if ((a.skippedCount || 0) >= Math.max(3, (a.totalQuestions || 0) / 4)) html += `<p class="small muted">You skipped many questions — in the real CBT, use Mark for Review to flag and return rather than leaving questions unseen.</p>`;
+  return html;
+}
+
+/* ---------- Admin import ---------- */
+function sscLoadAdminCounts() {
+  api("/ssc/admin/stats").then((st) => {
+    const box = $("#ssc-admin-counts");
+    const bySubj = Object.entries(st.bySubject || {}).map(([k, v]) => `${esc(sscSubjectLabel(k))}: ${v}`).join(" · ");
+    box.innerHTML = `<p class="small"><strong>Question bank:</strong> ${st.totalQuestions} questions (${esc(bySubj || "none")}). <strong>SSC attempts:</strong> ${st.totalAttempts} (${st.submittedAttempts} submitted).</p>`;
+  }).catch(() => { /* best effort */ });
+}
+async function sscDoImport() {
+  const text = $("#ssc-import-text").value.trim();
+  const out = $("#ssc-import-result");
+  if (!text) { toast("Paste JSON or choose a .json file first.", "error"); return; }
+  let parsed;
+  try { parsed = JSON.parse(text); } catch (e) { toast("That is not valid JSON.", "error"); return; }
+  const questions = Array.isArray(parsed) ? parsed : parsed.questions;
+  if (!Array.isArray(questions) || !questions.length) { toast("Expected a JSON array of questions (or {\"questions\": [...]}).", "error"); return; }
+  out.textContent = "Importing…";
+  try {
+    const res = await api("/ssc/admin/questions/import", { method: "POST", body: { questions } });
+    const errs = (res.errors || []).slice(0, 5).map((e) => `#${e.index}: ${e.message}`).join("; ");
+    out.textContent = `Imported ${res.inserted} new question(s); skipped ${res.skipped} (duplicates/invalid).${errs ? " First problems: " + errs : ""}`;
+    toast(`Imported ${res.inserted} questions.`, "ok");
+    ssc.chaptersCache = {};
+    sscLoadAdminCounts();
+  } catch (e) { out.textContent = ""; toast(e.message, "error"); }
+}
+
+/* ---------- Bindings ---------- */
+function sscBind() {
+  const on = (sel, ev, fn) => { const n = $(sel); if (n) n.addEventListener(ev, fn); };
+  on("#ssc-kind", "change", sscBuilderSync);
+  on("#ssc-exam-select", "change", (e) => { ssc.selectedExam = e.target.value; sscRenderExamCards(); sscBuilderSync(); });
+  on("#ssc-paper-select", "change", sscBuilderSync);
+  on("#ssc-subject", "change", () => { const kind = $("#ssc-kind").value; if (["CHAPTER", "TOPIC"].includes(kind)) sscLoadChapters(kind); });
+  on("#ssc-chapter", "change", () => {
+    const kind = $("#ssc-kind").value;
+    if (kind === "TOPIC") sscLoadChapters(kind);
+  });
+  on("#ssc-start", "click", sscStart);
+  on("#ssc-options", "click", (e) => {
+    const b = e.target.closest("[data-idx]");
+    if (!b) return;
+    sscSelectOption(Number(b.dataset.idx));
+  });
+  on("#ssc-prev", "click", () => sscGoTo(Math.max(0, ssc.current - 1)));
+  on("#ssc-next", "click", () => {
+    if (ssc.current < ssc.questions.length - 1) sscGoTo(ssc.current + 1);
+    else { sscAccumulateTime(); sscScheduleSave(); toast("That was the last question — submit when ready.", "ok"); }
+  });
+  on("#ssc-clear", "click", sscClear);
+  on("#ssc-mark", "click", sscMarkNext);
+  on("#ssc-bookmark-btn", "click", () => { const q = ssc.questions[ssc.current]; if (q) sscToggleBookmark(q.id); });
+  on("#ssc-lang-toggle", "click", (e) => {
+    ssc.lang = ssc.lang === "HI" ? "EN" : "HI";
+    try { localStorage.setItem("lh_ssc_lang", ssc.lang); } catch (err) { /* noop */ }
+    e.currentTarget.textContent = ssc.lang === "HI" ? "English" : "हिन्दी / EN";
+    sscRenderQuestion();
+  });
+  on("#ssc-quit", "click", async () => {
+    await sscSaveNow(false);
+    sscStopTimer();
+    ssc.attempt = null;
+    toast("Progress saved — resume anytime from the SSC Centre.", "ok");
+    navigate("ssc");
+  });
+  on("#ssc-submit-open", "click", sscOpenConfirm);
+  on("#ssc-confirm-cancel", "click", () => $("#ssc-confirm").classList.add("hidden"));
+  on("#ssc-confirm-submit", "click", () => sscSubmit(false));
+  on("#ssc-reattempt-wrong", "click", async () => {
+    const a = ssc.lastResult?.attempt;
+    if (!a) return;
+    try {
+      const data = await api("/ssc/attempts", { method: "POST", body: { testKind: "INCORRECT", examCode: a.examCode, mode: a.mode || "PRACTICE" } });
+      enterSscRun(data.attempt, data.questions, data.bookmarkedIds || []);
+    } catch (e) { toast(e.message, "error"); }
+  });
+  on("#ssc-result-back", "click", () => navigate("ssc"));
+  on("#ssc-import-btn", "click", sscDoImport);
+  on("#ssc-import-file", "change", (e) => {
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    const reader = new FileReader();
+    reader.onload = () => { $("#ssc-import-text").value = String(reader.result || ""); };
+    reader.readAsText(f);
+  });
+  window.addEventListener("beforeunload", () => {
+    if (ssc.attempt && !ssc.done) { sscSaveLocal(); sscSaveNow(true); }
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden" && ssc.attempt && !ssc.done) sscSaveNow(true);
+  });
+}
+sscBind();
 
 /* ---------------- BOOT ---------------- */
 setAuthUI();
