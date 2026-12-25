@@ -45,3 +45,18 @@ REVOKE ALL ON FUNCTION public.learnhub_verify_password(text, text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.learnhub_register_user(text, text, text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.learnhub_verify_password(text, text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.learnhub_register_user(text, text, text) TO service_role;
+
+-- ============================================================================
+-- Service-role table/sequence privileges (applied live 2026-12-25)
+-- ============================================================================
+-- The tables above were originally created with only `Dxtm` (truncate/
+-- references/trigger/maintain) for service_role — no SELECT/INSERT/UPDATE/
+-- DELETE. Login still worked (SECURITY DEFINER RPC above), but every direct
+-- PostgREST query from the Edge Function (e.g. /auth/me, /courses) failed
+-- with permission denied, leaving the SPA on an empty page after login.
+-- The Edge Function accesses data as service_role server-side only, so:
+GRANT SELECT, INSERT, UPDATE, DELETE
+  ON public.users, public.courses, public.lessons, public.enrollments,
+     public.lesson_progress, public.quizzes, public.questions, public.quiz_attempts
+  TO service_role;
+GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO service_role;
