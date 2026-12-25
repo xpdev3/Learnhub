@@ -122,6 +122,7 @@ const enrollmentJson = (e, course, completedLessons, totalLessons) => ({
 const questionJson = (q, reveal) => ({ id: q.id, prompt: q.prompt, optionA: q.option_a, optionB: q.option_b, optionC: q.option_c, optionD: q.option_d, correctOption: reveal ? q.correct_option : null, points: q.points, position: q.position });
 const quizJson = (quiz, questions, reveal) => ({ id: quiz.id, courseId: quiz.course_id, title: quiz.title, description: quiz.description, passingScore: quiz.passing_score, timeLimitMinutes: quiz.time_limit_minutes, questions: questions.map((q) => questionJson(q, reveal)) });
 const attemptJson = (a, results = []) => ({ id: a.id, userId: a.user_id, quizId: a.quiz_id, score: a.score, totalPoints: a.total_points, percentage: Number(a.percentage), passed: a.passed, status: a.status, startedAt: a.started_at, submittedAt: a.submitted_at, results });
+const adminEnrollmentJson = (e, course, completed, total) => ({ enrollmentId: e.id, courseId: e.course_id, courseTitle: course ? course.title : null, courseCategory: course ? course.category : null, status: e.status, progressPercent: total === 0 ? 0 : Math.round((completed * 100) / total), completedLessons: completed, totalLessons: total, enrolledAt: e.enrolled_at, completedAt: e.completed_at });
 const authResponse = async (user, status = 200) => json({ token: await signJwt(user), tokenType: "Bearer", userId: user.id, email: user.email, role: user.role }, status);
 
 async function lessonCountsByCourse() {
@@ -378,6 +379,65 @@ Deno.serve(async (req) => {
       const r = await db("quiz_attempts?" + eq("id", attemptId), { method: "PATCH", prefer: "return=representation", body: patch });
       if (!r.ok) throw new ApiError(500, "Could not submit attempt");
       return json(attemptJson(r.data[0], results));
+    }
+
+    // ----- Admin: students overview -----
+    if (a === "admin" && b === "students" && parts.length === 2 && method === "GET") {
+      requireRole(user, "ROLE_ADMIN");
+      const students = await rows("users?select=*&" + eq("role", "ROLE_STUDENT") + "&order=created_at.asc");
+      if (!students.length) return json([]);
+      const courses = Object.fromEntries((await rows("courses?select=*")).map((x) => [x.id, x]));
+      const counts = await lessonCountsByCourse();
+      const allEnrollments = await rows("enrollments?select=*&limit=10000");
+      const allProgress = await rows("lesson_progress?select=enrollment_id,status,last_accessed_at&limit=10000");
+      const pct = (done, total) => (total === 0 ? 0 : Math.round((done * 100) / total));
+      const out = [];
+      for (const s of students) {
+        const ens = allEnrollments.filter((e) => e.user_id === s.id)
+          .sort((x, y) => String(x.enrolled_at || "").localeCompare(String(y.enrolled_at || "")) || x.id - y.id);
+        let doneSum = 0, totalSum = 0, lastActive = null;
+        const summaries = ens.map((e) => {
+          const prog = allProgress.filter((pr) => pr.enrollment_id === e.id);
+          const done = prog.filter((pr) => pr.status === "COMPLETED").length;
+          const total = counts[e.course_id] || 0;
+          doneSum += done; totalSum += total;
+          for (const pr of prog) if (pr.last_accessed_at && (!lastActive || pr.last_accessed_at > lastActive)) lastActive = pr.last_accessed_at;
+          return adminEnrollmentJson(e, courses[e.course_id] || null, done, total);
+        });
+        out.push({ userId: s.id, email: s.email, fullName: s.full_name, role: s.role, createdAt: s.created_at, enrollmentCount: ens.length, overallProgressPercent: pct(doneSum, totalSum), lastActiveAt: lastActive, enrollments: summaries });
+      }
+      return json(out);
+    }
+    if (a === "admin" && b === "students" && toId(c) && parts.length === 3 && method === "GET") {
+      requireRole(user, "ROLE_ADMIN");
+      const student = await one("users?select=*&" + eq("id", toId(c)));
+      if (!student) throw new ApiError(404, "User not found: " + c);
+      const courses = Object.fromEntries((await rows("courses?select=*")).map((x) => [x.id, x]));
+      const quizzes = Object.fromEntries((await rows("quizzes?select=*")).map((x) => [x.id, x]));
+      const pct = (done, total) => (total === 0 ? 0 : Math.round((done * 100) / total));
+      const ens = await rows("enrollments?select=*&" + eq("user_id", student.id) + "&order=enrolled_at.asc");
+      const enrollmentDetails = [];
+      for (const e of ens) {
+        const lessons = await rows("lessons?select=*&" + eq("course_id", e.course_id) + "&order=position.asc");
+        const progList = await rows("lesson_progress?select=*&" + eq("enrollment_id", e.id));
+        const byLesson = Object.fromEntries(progList.map((pr) => [pr.lesson_id, pr]));
+        const done = progList.filter((pr) => pr.status === "COMPLETED").length;
+        const course = courses[e.course_id] || null;
+        enrollmentDetails.push({
+          ...adminEnrollmentJson(e, course, done, lessons.length),
+          lessons: lessons.map((l) => {
+            const pr = byLesson[l.id];
+            return { lessonId: l.id, lessonTitle: l.title, position: l.position, status: pr ? pr.status : "NOT_STARTED", progressPercent: pr ? pr.progress_percent : 0, lastAccessedAt: pr ? pr.last_accessed_at : null, completedAt: pr ? pr.completed_at : null };
+          }),
+        });
+      }
+      const attempts = await rows("quiz_attempts?select=*&" + eq("user_id", student.id) + "&order=started_at.desc");
+      const quizAttempts = attempts.map((at) => {
+        const q = quizzes[at.quiz_id] || null;
+        const course = q ? courses[q.course_id] || null : null;
+        return { attemptId: at.id, quizId: at.quiz_id, quizTitle: q ? q.title : null, courseId: q ? q.course_id : null, courseTitle: course ? course.title : null, score: at.score, totalPoints: at.total_points, percentage: Number(at.percentage), passed: at.passed, status: at.status, startedAt: at.started_at, submittedAt: at.submitted_at };
+      });
+      return json({ userId: student.id, email: student.email, fullName: student.full_name, role: student.role, createdAt: student.created_at, enrollments: enrollmentDetails, quizAttempts });
     }
 
     // ----- Admin -----
