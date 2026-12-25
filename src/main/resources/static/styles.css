@@ -80,3 +80,4 @@ code { background: rgba(255,255,255,.08); padding: 1px 6px; border-radius: 6px; 
 .stats .label { color: var(--muted); font-size: .82rem; }
 .result-pass { color: var(--accent-2); font-weight: 800; }
 .result-fail { color: var(--danger); font-weight: 800; }
+.api-config { margin-top: 18px; border-top: 1px solid rgba(255,255,255,.12); padding-top: 12px; font-size: .85rem; color: var(--muted); }
