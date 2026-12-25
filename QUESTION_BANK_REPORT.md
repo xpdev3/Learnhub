@@ -2,7 +2,7 @@
 
 *Live counts re-verified 2026-12-25 (`count(*)` group-by on `ssc_questions`).*
 
-## Inventory (386 questions: 333 AUTHORED originals + 53 VERIFIED imports)
+## Inventory (525 questions: 472 AUTHORED originals + 53 VERIFIED imports)
 
 | Subject    | Total | Easy | Medium | Hard | With Hindi prompt |
 |------------|------:|-----:|-------:|-----:|------------------:|

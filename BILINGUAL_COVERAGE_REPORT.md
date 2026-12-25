@@ -40,7 +40,7 @@ all expansion/import rows).
 2. Seeded `options_hi = options` for the 61 non-English originals, then
    refined word-options into real Hindi; filled every missing `prompt_hi`
    and all `explanation_hi` on the original 75 (batches A–C).
-3. All new rows (authored v2/v3 and the MIT Turkish-GK import) were authored
+3. All new rows (authored v2/v3/v4/v5 and the MIT Turkish-GK import) were authored
    bilingually at insert time; English-section rows keep prompt/options
    English-only with Hindi explanations.
 4. Plumbing: `optionsHi` now round-trips through the Edge API **and** the

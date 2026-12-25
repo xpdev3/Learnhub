@@ -78,3 +78,14 @@ to the same connector truncation caveat as v6.
 | Bilingual coverage | SQL coverage query | prompt_hi **334/334 eligible**, options_hi **334/334**, explanation_hi **386/386**; 52/52 English EN-only |
 | Dedupe evidence | insert RETURNING vs intended | 160 intended -> 159 inserted; 1 prompt already in bank skipped by content-hash (computer input-device) |
 | Content self-review | manual re-read of v4 English rows | 1 malformed distractor found & fixed (id 416); keys unaffected |
+
+## Cycle 4 verification (2026-12-25)
+
+| Check | Method | Result |
+|---|---|---|
+| Bank counts | SQL rollup on live `ssc_questions` | **525 total** (QUANT 118, REASONING 114, GA 115, ENGLISH 72, COMPUTER 36, STATISTICS 30, TECHNICAL 40); 472 AUTHORED + 53 VERIFIED |
+| Difficulty | SQL group-by | E233 / M236 / H56 |
+| Bilingual coverage | SQL coverage query | prompt_hi **453/453 eligible**, options_hi **453/453**, explanation_hi **525/525**; 72/72 English EN-only |
+| Dedupe evidence | insert RETURNING vs intended | 140 intended -> 139 inserted; 1 GA prompt already in bank skipped by content-hash (id 480 is the resulting sequence gap) |
+| Content self-review | manual re-read of v5 rows | 1 ambiguous colour-theory item found & fixed in place (id 534: green option replaced with pink distractor); key unaffected |
+| Edge API v8/v9 | connector `update_edge_function` from repo source + read-backs | v8 redeploy from repo source fixed the 3 v7 transcription typos (admin `lastActiveAt` from `last_accessed_at`, SSC submit `clean.timeSpent`, stats `totalIncorrect` from `incorrect_count`). A paste-audit of the v8 payload then caught 2 new transcription slips (progress-POST completed-count queried `lesson_progress` by a non-existent `course_id` column; admin-student `courseTitle` valued from `q.course_id`) — corrected and redeployed as **v9 ACTIVE** (`verify_jwt: false`). Connector read-backs omit the body's middle, so verification is by version/status + head/tail regions, not a byte diff |
