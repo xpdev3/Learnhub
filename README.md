@@ -47,7 +47,7 @@ GlobalExceptionHandler (@RestControllerAdvice)      PostgreSQL / MySQL
 
 ---
 
-## 3. Database — 8 tables
+## 3. Database — 8 core tables + 4 SSC tables
 
 `users · courses · lessons · enrollments · lesson_progress · quizzes · questions · quiz_attempts`
 
@@ -180,7 +180,42 @@ Base path `/api`. All requests except `/api/auth/**` need `Authorization: Bearer
 
 ---
 
-## 7. Testing
+## 7. SSC Mock Test Centre
+
+Alongside the courses, LearnHub includes an **SSC exam-preparation & mock-test
+centre** for 8 Staff Selection Commission exams (CGL, CHSL, MTS/Havaldar, GD
+Constable, CPO, JE, Stenographer, Selection Post):
+
+* **Pattern-faithful mocks** — each paper's duration, marking (+/−), section
+  sizes and sectional timers come from a JSON config (`ssc_exams.config`,
+  admin-editable via `PUT /api/ssc/exams/{code}`); grading snapshots the
+  config at attempt creation.
+* **Custom tests** — by exam / subject / chapter / topic / difficulty, in EXAM
+  mode (answers hidden, like the real CBT) or PRACTICE mode (instant reveal +
+  explanations); plus *incorrect-question* re-attempts and *bookmark* practice.
+* **CBT simulator** — countdown (+ sectional) timers, question palette
+  (answered / marked / not-visited), mark-for-review, per-question timing,
+  autosaved progress with resume.
+* **Server-side grading & analytics** — scores computed on the server;
+  per-subject/per-chapter breakdowns and **weak chapters** (≥3 attempted,
+  <60% accuracy); full attempt history.
+* **Admin bank tooling** — stats, filtered question browser, single/bulk
+  import with SHA-256 dedupe, verification workflow.
+
+**Question bank (honest numbers):** 75 authored-original questions (44 Easy /
+27 Medium / 4 Hard; 17 with Hindi prompts) — **0 previous-year questions
+imported**. Licence-less GitHub mirrors were examined and excluded; growth
+happens only through licensed/official sources recorded per question. The
+"50,000-question" figure is a target, not a current count.
+
+Details: `SSC_MASTER_PLAN.md` · `SOURCE_REGISTRY.md` · `QUESTION_BANK_REPORT.md`
+· `EXAM_PATTERN_REGISTRY.md` · `IMPLEMENTATION_PROGRESS.md` ·
+`VERIFICATION_REPORT.md`. Live API: Supabase Edge Function `api` (v6) +
+Java parity (`SscController`).
+
+---
+
+## 8. Testing
 
 ```bash
 mvn test
@@ -193,7 +228,7 @@ mvn test
 
 ---
 
-## 8. Project & deliverables
+## 9. Project & deliverables
 
 * **Backend source** — `src/main/java/com/learnhub/{config,controller,dto,entity,exception,repository,service}`
 * **DB** — `src/main/resources/{schema.sql,sample_data.sql}`

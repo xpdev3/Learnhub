@@ -149,6 +149,208 @@ function routeParts(url) {
   return seg;
 }
 
+
+// ---------- SSC Mock Test Centre ----------
+const SSC_LETTERS = ["A", "B", "C", "D"];
+const SSC_DIFFICULTIES = ["EASY", "MEDIUM", "HARD"];
+const SSC_SOURCE_TYPES = ["OFFICIAL_PYQ", "DOCUMENTED_PYQ", "MEMORY_BASED", "OPEN_SOURCE", "ORIGINAL"];
+const SSC_VERIF = ["VERIFIED", "AUTHORED", "UNVERIFIED", "DISPUTED"];
+function sscShuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+const sscExamJson = (e) => ({ id: e.id, code: e.code, name: e.name, conductingBody: e.conducting_body, patternNote: e.pattern_note, config: e.config || {}, createdAt: e.created_at });
+function sscQuestionJson(q, reveal) {
+  const base = { id: q.id, examCodes: q.exam_codes || "", subject: q.subject, chapter: q.chapter, topic: q.topic, difficulty: q.difficulty, promptEn: q.prompt_en, promptHi: q.prompt_hi || null, options: q.options || [] };
+  if (reveal) Object.assign(base, { answer: q.answer, explanationEn: q.explanation_en || null, explanationHi: q.explanation_hi || null, sourceType: q.source_type, sourceRef: q.source_ref || null, sourceUrl: q.source_url || null, licence: q.licence || null, verificationStatus: q.verification_status, examYear: q.exam_year ?? null, shift: q.shift || null });
+  return base;
+}
+const sscAttemptJson = (a) => ({
+  id: a.id, examCode: a.exam_code, testKind: a.test_kind, mode: a.mode, title: a.title, status: a.status,
+  questionIds: a.question_ids || [], responses: a.responses || {}, marked: a.marked || [], visited: a.visited || [],
+  timeSpent: a.time_spent || {}, subjectFilter: a.subject_filter, chapterFilter: a.chapter_filter,
+  durationSeconds: a.duration_seconds, totalQuestions: a.total_questions,
+  score: a.score === null ? null : Number(a.score), maxScore: a.max_score === null ? null : Number(a.max_score),
+  correctCount: a.correct_count, incorrectCount: a.incorrect_count, skippedCount: a.skipped_count,
+  accuracy: a.accuracy === null ? null : Number(a.accuracy),
+  negativeMarks: a.negative_marks === null ? null : Number(a.negative_marks),
+  timeUsedSeconds: a.summary?.timeUsedSeconds ?? null,
+  summary: a.summary || null, startedAt: a.started_at, submittedAt: a.submitted_at, updatedAt: a.updated_at,
+});
+async function sscContentHash(promptEn) {
+  const bytes = new TextEncoder().encode(String(promptEn).trim().toLowerCase());
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+function sscPoolPath({ examCode, subject, chapter, topic, difficulty, lite }) {
+  let p = "ssc_questions?select=" + (lite ? "id,subject,chapter,topic,difficulty" : "*") +
+    "&verification_status=in.(AUTHORED,VERIFIED)&order=id.asc&limit=10000";
+  if (examCode) p += "&exam_codes=like.*" + encodeURIComponent(examCode) + "*";
+  if (subject) p += "&" + eq("subject", subject);
+  if (chapter) p += "&" + eq("chapter", chapter);
+  if (topic) p += "&" + eq("topic", topic);
+  if (difficulty) p += "&" + eq("difficulty", difficulty);
+  return p;
+}
+async function sscMaterialize(ids) {
+  const clean = (ids || []).map(Number).filter((n) => Number.isInteger(n) && n > 0);
+  if (!clean.length) return [];
+  const found = await rows("ssc_questions?select=*&id=in.(" + clean.join(",") + ")&limit=10000");
+  const byId = new Map(found.map((q) => [q.id, q]));
+  return clean.map((id) => byId.get(id)).filter(Boolean);
+}
+async function sscBookmarkedIds(userId, ids) {
+  const clean = (ids || []).map(Number).filter((n) => Number.isInteger(n) && n > 0);
+  if (!clean.length) return [];
+  const bms = await rows("ssc_bookmarks?select=question_id&" + eq("user_id", userId) + "&question_id=in.(" + clean.join(",") + ")");
+  return bms.map((b) => b.question_id);
+}
+function sscFilterExam(pool, examCode) {
+  if (!examCode) return pool;
+  return pool.filter((q) => String(q.exam_codes || "").split(",").map((s) => s.trim()).includes(examCode));
+}
+async function sscSampleQuestions(user, body) {
+  const kind = String(body.testKind || body.test_kind || "CUSTOM").toUpperCase();
+  const mode = String(body.mode || "EXAM").toUpperCase() === "PRACTICE" ? "PRACTICE" : "EXAM";
+  const examCode = isBlank(body.examCode) ? null : String(body.examCode).toUpperCase();
+  const countReq = toId(body.count);
+  let exam = null;
+  if (examCode) {
+    exam = await one("ssc_exams?select=*&" + eq("code", examCode));
+    if (!exam) throw new ApiError(404, "Exam not found: " + examCode);
+  }
+  const papers = (exam?.config?.papers) || [];
+  let questions = [], marksPer = Number(body.marksPerQuestion), negative = Number(body.negative);
+  let durationMinutes = Number(body.durationMinutes) || 0, sectionalMinutes = null, paperName = null;
+  const defaults = () => {
+    if (!Number.isFinite(marksPer) || marksPer <= 0) marksPer = Number(papers[0]?.marksPerQuestion) || 2;
+    if (!Number.isFinite(negative) || negative < 0) negative = Number(papers[0]?.negative) || 0;
+  };
+  if (kind === "MOCK") {
+    if (!exam) throw new ApiError(400, "Please choose an exam for a full-length mock");
+    const paper = papers[Number(body.paperIndex) || 0] || papers[0];
+    if (!paper) throw new ApiError(400, "No paper pattern configured for " + examCode);
+    paperName = paper.name || null;
+    if (!Number.isFinite(marksPer) || marksPer <= 0) marksPer = Number(paper.marksPerQuestion) || 2;
+    if (!Number.isFinite(negative) || negative < 0) negative = Number(paper.negative) || 0;
+    if (!durationMinutes) durationMinutes = Number(paper.durationMinutes) || 60;
+    sectionalMinutes = paper.sectionalMinutes || null;
+    const sections = paper.sections || [];
+    const planned = sections.reduce((s, x) => s + (Number(x.questions) || 0), 0);
+    for (const sec of sections) {
+      const pool = await rows(sscPoolPath({ examCode, subject: sec.subject }));
+      let want = Number(sec.questions) || 0;
+      if (countReq && planned > 0) want = Math.max(0, Math.round((countReq * want) / planned));
+      questions.push(...sscShuffle(pool).slice(0, want));
+    }
+  } else if (kind === "INCORRECT") {
+    const subs = await rows("ssc_attempts?select=summary&" + eq("user_id", user.userId) + "&" + eq("status", "SUBMITTED") + "&order=started_at.desc&limit=200");
+    const seen = new Set(), ids = [];
+    for (const s of subs) for (const r of (s.summary?.review || [])) {
+      if (r.selected != null && !r.correct && !seen.has(r.questionId)) { seen.add(r.questionId); ids.push(r.questionId); }
+    }
+    const pool = sscFilterExam(await sscMaterialize(ids), examCode);
+    questions = countReq ? pool.slice(0, countReq) : pool;
+    defaults();
+    if (!durationMinutes) durationMinutes = Math.max(5, questions.length);
+  } else if (kind === "BOOKMARK") {
+    const bms = await rows("ssc_bookmarks?select=question_id&" + eq("user_id", user.userId) + "&order=id.desc&limit=10000");
+    const pool = sscFilterExam(await sscMaterialize(bms.map((b) => b.question_id)), examCode);
+    questions = countReq ? sscShuffle(pool).slice(0, countReq) : sscShuffle(pool);
+    defaults();
+    if (!durationMinutes) durationMinutes = Math.max(5, questions.length);
+  } else {
+    const pool = await rows(sscPoolPath({
+      examCode,
+      subject: body.subject ? String(body.subject) : null,
+      chapter: body.chapter ? String(body.chapter) : null,
+      topic: body.topic ? String(body.topic) : null,
+      difficulty: body.difficulty ? String(body.difficulty).toUpperCase() : null,
+    }));
+    questions = sscShuffle(pool).slice(0, countReq || 25);
+    defaults();
+    if (!durationMinutes) durationMinutes = Math.max(5, questions.length);
+  }
+  if (!questions.length) throw new ApiError(400, "No questions are available for this selection yet — the bank for this exam/subject/chapter is still being built. Try another combination.");
+  const title = !isBlank(body.title) ? String(body.title) :
+    kind === "MOCK" ? `${exam.name} — ${paperName || "Full Mock"}` :
+    kind === "INCORRECT" ? "Re-attempt incorrect questions" :
+    kind === "BOOKMARK" ? "Bookmark practice" :
+    kind === "DIFFICULTY" ? `${String(body.difficulty || "Mixed").toUpperCase()} difficulty drill` :
+    [body.subject, body.chapter, body.topic].filter((x) => !isBlank(x)).join(" · ") + " test";
+  return { kind, mode, exam, examCode, questions, marksPer, negative, durationMinutes, sectionalMinutes, paperName, title };
+}
+function sscGrade(attempt, questionRows) {
+  const cfg = attempt.summary?.config || {};
+  const marksPer = Number(cfg.marksPerQuestion) || 2;
+  const negative = Number(cfg.negative) || 0;
+  const responses = attempt.responses || {};
+  const timeSpent = attempt.time_spent || {};
+  let correct = 0, incorrect = 0, skipped = 0;
+  const bySubject = {}, byChapter = {}, review = [];
+  const bucket = (obj, key) => { if (!obj[key]) obj[key] = { total: 0, attempted: 0, correct: 0, incorrect: 0, skipped: 0 }; return obj[key]; };
+  for (const q of questionRows) {
+    const selRaw = responses[String(q.id)] ?? null;
+    const sel = selRaw === null || selRaw === "" ? null : String(selRaw).toUpperCase();
+    const ok = sel !== null && sel === String(q.answer).toUpperCase();
+    if (sel === null) skipped++; else if (ok) correct++; else incorrect++;
+    for (const [obj, key] of [[bySubject, q.subject || "—"], [byChapter, `${q.subject || "—"} · ${q.chapter || "—"}`]]) {
+      const b = bucket(obj, key);
+      b.total++; if (sel === null) b.skipped++; else { b.attempted++; if (ok) b.correct++; else b.incorrect++; }
+    }
+    review.push({ questionId: q.id, subject: q.subject, chapter: q.chapter, topic: q.topic, difficulty: q.difficulty, selected: sel, answer: q.answer, correct: ok, timeSpent: Math.round(Number(timeSpent[String(q.id)]) || 0) });
+  }
+  const attempted = correct + incorrect;
+  const accuracy = attempted === 0 ? 0 : Math.round((correct * 10000) / attempted) / 100;
+  const score = Math.round((correct * marksPer - incorrect * negative) * 100) / 100;
+  return { score, maxScore: questionRows.length * marksPer, correct, incorrect, skipped, accuracy, negativeMarks: Math.round(incorrect * negative * 100) / 100, bySubject, byChapter, review };
+}
+function sscSanitizeProgress(attempt, body) {
+  const valid = new Set((attempt.question_ids || []).map(Number));
+  const responses = {};
+  if (body.responses && typeof body.responses === "object") {
+    for (const [k, v] of Object.entries(body.responses)) {
+      const id = Number(k);
+      if (!valid.has(id) || v === undefined) continue;
+      responses[String(id)] = v === null || v === "" ? null : SSC_LETTERS.includes(String(v).toUpperCase()) ? String(v).toUpperCase() : null;
+    }
+  }
+  const idList = (arr) => [...new Set((Array.isArray(arr) ? arr : []).map(Number).filter((n) => valid.has(n)))];
+  const timeSpent = {};
+  if (body.timeSpent && typeof body.timeSpent === "object") {
+    for (const [k, v] of Object.entries(body.timeSpent)) {
+      const id = Number(k);
+      if (valid.has(id)) timeSpent[String(id)] = Math.max(0, Math.round(Number(v) || 0));
+    }
+  }
+  return { responses, marked: idList(body.marked), visited: idList(body.visited), timeSpent };
+}
+function sscQuestionRow(body) {
+  const promptEn = body.promptEn ?? body.prompt_en;
+  const options = body.options;
+  const answer = String(body.answer || "").toUpperCase();
+  if (isBlank(promptEn)) return { error: "promptEn is required" };
+  if (!Array.isArray(options) || options.length !== 4 || options.some((o) => isBlank(o))) return { error: "options must be 4 non-empty strings" };
+  if (!SSC_LETTERS.includes(answer)) return { error: "answer must be A, B, C or D" };
+  const subject = String(body.subject || "QUANT").toUpperCase();
+  const difficulty = SSC_DIFFICULTIES.includes(String(body.difficulty || "MEDIUM").toUpperCase()) ? String(body.difficulty).toUpperCase() : "MEDIUM";
+  const sourceType = SSC_SOURCE_TYPES.includes(String(body.sourceType ?? body.source_type ?? "ORIGINAL").toUpperCase()) ? String(body.sourceType ?? body.source_type ?? "ORIGINAL").toUpperCase() : "ORIGINAL";
+  const verif = SSC_VERIF.includes(String(body.verificationStatus ?? body.verification_status ?? "UNVERIFIED").toUpperCase()) ? String(body.verificationStatus ?? body.verification_status ?? "UNVERIFIED").toUpperCase() : "UNVERIFIED";
+  const yearN = Number(body.examYear ?? body.exam_year);
+  return { row: {
+    exam_codes: String(body.examCodes ?? body.exam_codes ?? ""),
+    subject, chapter: String(body.chapter || ""), topic: String(body.topic || ""), difficulty,
+    prompt_en: String(promptEn), prompt_hi: body.promptHi ?? body.prompt_hi ?? null,
+    options: options.map(String), answer,
+    explanation_en: body.explanationEn ?? body.explanation_en ?? null,
+    explanation_hi: body.explanationHi ?? body.explanation_hi ?? null,
+    source_type: sourceType, source_ref: body.sourceRef ?? body.source_ref ?? null,
+    source_url: body.sourceUrl ?? body.source_url ?? null, licence: body.licence ?? null,
+    verification_status: verif, exam_year: yearN > 0 ? Math.round(yearN) : null, shift: body.shift ?? null,
+  } };
+}
+
 // ---------- Handler ----------
 Deno.serve(async (req) => {
   try {
@@ -460,6 +662,242 @@ Deno.serve(async (req) => {
         totalQuizzes: await countRows("quizzes?select=id"),
         totalQuizAttempts: await countRows("quiz_attempts?select=id"),
       });
+    }
+
+
+    // ----- SSC Mock Test Centre -----
+    if (a === "ssc" && b === "exams" && parts.length === 2 && method === "GET") {
+      return json((await rows("ssc_exams?select=*&order=id.asc")).map(sscExamJson));
+    }
+    if (a === "ssc" && b === "exams" && parts.length === 3 && method === "PUT") {
+      requireRole(user, "ROLE_ADMIN");
+      const exam = await one("ssc_exams?select=*&" + eq("code", c));
+      if (!exam) throw new ApiError(404, "Exam not found: " + c);
+      const body = await parseBody(req);
+      const patch = {};
+      if (body.name !== undefined) patch.name = body.name;
+      if (body.patternNote !== undefined) patch.pattern_note = body.patternNote;
+      if (body.config !== undefined) patch.config = body.config;
+      const r = await db("ssc_exams?" + eq("id", exam.id), { method: "PATCH", prefer: "return=representation", body: patch });
+      if (!r.ok) throw new ApiError(500, "Could not update exam pattern");
+      return json(sscExamJson(r.data[0]));
+    }
+    if (a === "ssc" && b === "chapters" && parts.length === 2 && method === "GET") {
+      const pool = await rows(sscPoolPath({ examCode: url.searchParams.get("exam"), subject: url.searchParams.get("subject"), lite: true }));
+      const subs = new Map();
+      for (const q of pool) {
+        if (!subs.has(q.subject)) subs.set(q.subject, new Map());
+        const chMap = subs.get(q.subject);
+        const chKey = q.chapter || "—";
+        if (!chMap.has(chKey)) chMap.set(chKey, new Map());
+        const tMap = chMap.get(chKey);
+        const tKey = q.topic || "—";
+        tMap.set(tKey, (tMap.get(tKey) || 0) + 1);
+      }
+      const subjects = [...subs.entries()].sort((x, y) => x[0].localeCompare(y[0])).map(([subject, chMap]) => {
+        const chapters = [...chMap.entries()].sort((x, y) => x[0].localeCompare(y[0])).map(([chapter, tMap]) => ({
+          chapter,
+          count: [...tMap.values()].reduce((s, n) => s + n, 0),
+          topics: [...tMap.entries()].sort((x, y) => x[0].localeCompare(y[0])).map(([topic, count]) => ({ topic, count })),
+        }));
+        return { subject, total: chapters.reduce((s, c) => s + c.count, 0), chapters };
+      });
+      return json({ subjects });
+    }
+    if (a === "ssc" && b === "attempts" && parts.length === 2 && method === "POST") {
+      const body = await parseBody(req);
+      const s = await sscSampleQuestions(user, body);
+      const ids = s.questions.map((q) => q.id);
+      const summary = { config: { marksPerQuestion: s.marksPer, negative: s.negative, paperName: s.paperName, sectionalMinutes: s.sectionalMinutes, examName: s.exam?.name || null } };
+      const r = await db("ssc_attempts", { method: "POST", prefer: "return=representation", body: {
+        user_id: user.userId, exam_code: s.examCode, test_kind: s.kind, mode: s.mode, title: s.title,
+        status: "IN_PROGRESS", question_ids: ids, responses: {}, marked: [], visited: [], time_spent: {},
+        subject_filter: body.subject || null, chapter_filter: body.chapter || null,
+        duration_seconds: Math.round(s.durationMinutes * 60), total_questions: ids.length, summary,
+      } });
+      if (!r.ok) throw new ApiError(500, "Could not start the test");
+      return json({ attempt: sscAttemptJson(r.data[0]), questions: s.questions.map((q) => sscQuestionJson(q, s.mode === "PRACTICE")), bookmarkedIds: await sscBookmarkedIds(user.userId, ids) }, 201);
+    }
+    if (a === "ssc" && b === "attempts" && parts.length === 2 && method === "GET") {
+      return json((await rows("ssc_attempts?select=*&" + eq("user_id", user.userId) + "&order=started_at.desc&limit=100")).map(sscAttemptJson));
+    }
+    if (a === "ssc" && b === "attempts" && toId(c) && parts.length === 3 && method === "GET") {
+      const attempt = await one("ssc_attempts?select=*&" + eq("id", toId(c)));
+      if (!attempt) throw new ApiError(404, "Attempt not found: " + c);
+      if (attempt.user_id !== user.userId && !isAdmin) throw new ApiError(403, "You can only open your own attempts");
+      const qs = await sscMaterialize(attempt.question_ids || []);
+      const payload = { attempt: sscAttemptJson(attempt), questions: qs.map((q) => sscQuestionJson(q, attempt.status === "SUBMITTED" || attempt.mode === "PRACTICE")), bookmarkedIds: await sscBookmarkedIds(attempt.user_id, attempt.question_ids || []) };
+      if (attempt.status === "SUBMITTED") payload.results = attempt.summary?.review || [];
+      return json(payload);
+    }
+    if (a === "ssc" && b === "attempts" && toId(c) && parts[3] === "progress" && method === "POST") {
+      const attempt = await one("ssc_attempts?select=*&" + eq("id", toId(c)));
+      if (!attempt) throw new ApiError(404, "Attempt not found: " + c);
+      if (attempt.user_id !== user.userId) throw new ApiError(400, "You can only save your own attempts");
+      if (attempt.status !== "IN_PROGRESS") throw new ApiError(400, "This attempt is already submitted");
+      const body = await parseBody(req);
+      const clean = sscSanitizeProgress(attempt, body);
+      const patch = { responses: clean.responses, marked: clean.marked, visited: clean.visited, time_spent: clean.timeSpent, updated_at: new Date().toISOString() };
+      const r = await db("ssc_attempts?" + eq("id", attempt.id), { method: "PATCH", prefer: "return=representation", body: patch });
+      if (!r.ok) throw new ApiError(500, "Could not save progress");
+      return json(sscAttemptJson(r.data[0]));
+    }
+    if (a === "ssc" && b === "attempts" && toId(c) && parts[3] === "submit" && method === "POST") {
+      const attempt = await one("ssc_attempts?select=*&" + eq("id", toId(c)));
+      if (!attempt) throw new ApiError(404, "Attempt not found: " + c);
+      if (attempt.user_id !== user.userId) throw new ApiError(400, "You can only submit your own attempts");
+      const qs = await sscMaterialize(attempt.question_ids || []);
+      if (attempt.status === "SUBMITTED") {
+        return json({ attempt: sscAttemptJson(attempt), questions: qs.map((q) => sscQuestionJson(q, true)), results: attempt.summary?.review || [], bookmarkedIds: await sscBookmarkedIds(user.userId, attempt.question_ids || []) });
+      }
+      const body = await parseBody(req);
+      const clean = sscSanitizeProgress(attempt, body);
+      const merged = {
+        responses: body.responses ? clean.responses : (attempt.responses || {}),
+        time_spent: body.timeSpent ? clean.timeSpent : (attempt.time_spent || {}),
+        marked: body.marked ? clean.marked : (attempt.marked || []),
+        visited: body.visited ? clean.visited : (attempt.visited || []),
+      };
+      const g = sscGrade({ ...attempt, responses: merged.responses, time_spent: merged.time_spent }, qs);
+      const clientUsed = Object.values(merged.time_spent || {}).reduce((s, v) => s + (Number(v) || 0), 0);
+      const wallUsed = Math.max(0, Math.round((Date.now() - new Date(attempt.started_at).getTime()) / 1000));
+      const summary = { ...(attempt.summary || {}), bySubject: g.bySubject, byChapter: g.byChapter, review: g.review, timeUsedSeconds: clientUsed > 0 ? clientUsed : wallUsed };
+      const patch = {
+        status: "SUBMITTED", submitted_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+        responses: merged.responses, marked: merged.marked, visited: merged.visited, time_spent: merged.time_spent,
+        score: g.score, max_score: g.maxScore, correct_count: g.correct, incorrect_count: g.incorrect,
+        skipped_count: g.skipped, accuracy: g.accuracy, negative_marks: g.negativeMarks, summary,
+      };
+      const r = await db("ssc_attempts?" + eq("id", attempt.id), { method: "PATCH", prefer: "return=representation", body: patch });
+      if (!r.ok) throw new ApiError(500, "Could not submit attempt");
+      return json({ attempt: sscAttemptJson(r.data[0]), questions: qs.map((q) => sscQuestionJson(q, true)), results: g.review, bookmarkedIds: await sscBookmarkedIds(user.userId, attempt.question_ids || []) });
+    }
+    if (a === "ssc" && b === "bookmarks" && parts.length === 2 && method === "GET") {
+      const bms = await rows("ssc_bookmarks?select=*&" + eq("user_id", user.userId) + "&order=id.desc&limit=10000");
+      const qs = await sscMaterialize(bms.map((x) => x.question_id));
+      const byId = new Map(qs.map((q) => [q.id, q]));
+      return json(bms.filter((x) => byId.has(x.question_id)).map((x) => ({ questionId: x.question_id, createdAt: x.created_at, question: sscQuestionJson(byId.get(x.question_id), false) })));
+    }
+    if (a === "ssc" && b === "bookmarks" && parts.length === 2 && method === "POST") {
+      const body = await parseBody(req);
+      const qid = toId(body.questionId);
+      if (!qid) throw new ApiError(400, "questionId is required");
+      if (!(await one("ssc_questions?select=id&" + eq("id", qid)))) throw new ApiError(404, "Question not found: " + qid);
+      const r = await db("ssc_bookmarks", { method: "POST", prefer: "resolution=ignore-duplicates,return=representation", body: { user_id: user.userId, question_id: qid } });
+      if (!r.ok) throw new ApiError(500, "Could not save bookmark");
+      return json({ questionId: qid, bookmarked: true }, 201);
+    }
+    if (a === "ssc" && b === "bookmarks" && toId(c) && parts.length === 3 && method === "DELETE") {
+      const r = await db("ssc_bookmarks?" + eq("user_id", user.userId) + "&" + eq("question_id", toId(c)), { method: "DELETE" });
+      if (!r.ok) throw new ApiError(500, "Could not remove bookmark");
+      return new Response(null, { status: 204, headers: CORS });
+    }
+    if (a === "ssc" && b === "stats" && parts.length === 2 && method === "GET") {
+      const mine = await rows("ssc_attempts?select=*&" + eq("user_id", user.userId) + "&order=started_at.desc&limit=200");
+      const submitted = mine.filter((x) => x.status === "SUBMITTED");
+      const inProgress = mine.filter((x) => x.status === "IN_PROGRESS");
+      const avg = submitted.length ? Math.round((submitted.reduce((s, x) => s + (Number(x.accuracy) || 0), 0) / submitted.length) * 100) / 100 : null;
+      const agg = new Map();
+      for (const x of submitted) for (const [ch, v] of Object.entries(x.summary?.byChapter || {})) {
+        const cur = agg.get(ch) || { attempted: 0, correct: 0 };
+        cur.attempted += v.attempted || 0; cur.correct += v.correct || 0;
+        agg.set(ch, cur);
+      }
+      const weakChapters = [...agg.entries()]
+        .filter(([, w]) => w.attempted >= 3)
+        .map(([key, w]) => { const [subject, chapter] = key.split(" · "); return { subject: subject || "", chapter: chapter || key, attempted: w.attempted, correct: w.correct, accuracy: Math.round((w.correct * 10000) / Math.max(1, w.attempted)) / 100 }; })
+        .filter((w) => w.accuracy < 60)
+        .sort((x, y) => x.accuracy - y.accuracy)
+        .slice(0, 8);
+      return json({
+        totalAttempts: mine.length, submittedAttempts: submitted.length, inProgressAttempts: inProgress.length,
+        averageAccuracy: avg,
+        totalCorrect: submitted.reduce((s, x) => s + (x.correct_count || 0), 0),
+        totalIncorrect: submitted.reduce((s, x) => s + (x.incorrect_count || 0), 0),
+        totalSkipped: submitted.reduce((s, x) => s + (x.skipped_count || 0), 0),
+        bookmarkCount: await countRows("ssc_bookmarks?select=id&" + eq("user_id", user.userId)),
+        inProgress: inProgress.map((x) => ({ id: x.id, title: x.title, examCode: x.exam_code, testKind: x.test_kind, mode: x.mode, totalQuestions: x.total_questions, startedAt: x.started_at })),
+        recent: submitted.slice(0, 10).map(sscAttemptJson),
+        weakChapters,
+      });
+    }
+    if (a === "ssc" && b === "admin" && c === "stats" && parts.length === 3 && method === "GET") {
+      requireRole(user, "ROLE_ADMIN");
+      const allQ = await rows("ssc_questions?select=subject,verification_status&limit=10000");
+      const bySubject = {}, byVerification = {};
+      for (const q of allQ) { bySubject[q.subject] = (bySubject[q.subject] || 0) + 1; byVerification[q.verification_status] = (byVerification[q.verification_status] || 0) + 1; }
+      return json({
+        totalQuestions: allQ.length, bySubject, byVerification,
+        totalAttempts: await countRows("ssc_attempts?select=id"),
+        submittedAttempts: await countRows("ssc_attempts?select=id&" + eq("status", "SUBMITTED")),
+      });
+    }
+    if (a === "ssc" && b === "admin" && c === "questions" && parts.length === 3 && method === "GET") {
+      requireRole(user, "ROLE_ADMIN");
+      const page = Math.max(1, toId(url.searchParams.get("page")) || 1);
+      const pageSize = Math.min(200, Math.max(1, toId(url.searchParams.get("pageSize")) || 50));
+      let f = "";
+      const subj = url.searchParams.get("subject"), chap = url.searchParams.get("chapter"), ver = url.searchParams.get("verification");
+      if (subj) f += "&" + eq("subject", subj);
+      if (chap) f += "&" + eq("chapter", chap);
+      if (ver) f += "&" + eq("verification_status", ver);
+      const total = await countRows("ssc_questions?select=id" + f);
+      const list = await rows("ssc_questions?select=*&order=id.desc&limit=" + pageSize + "&offset=" + ((page - 1) * pageSize) + f);
+      return json({ total, page, pageSize, questions: list.map((q) => sscQuestionJson(q, true)) });
+    }
+    if (a === "ssc" && b === "admin" && c === "questions" && parts.length === 3 && method === "POST") {
+      requireRole(user, "ROLE_ADMIN");
+      const body = await parseBody(req);
+      const built = sscQuestionRow(body);
+      if (built.error) throw new ApiError(400, built.error);
+      const hash = await sscContentHash(built.row.prompt_en);
+      if (await one("ssc_questions?select=id&" + eq("content_hash", hash))) throw new ApiError(409, "An identical question already exists (duplicate content hash)");
+      const r = await db("ssc_questions", { method: "POST", prefer: "return=representation", body: { ...built.row, content_hash: hash } });
+      if (!r.ok) throw new ApiError(500, "Could not create question");
+      return json(sscQuestionJson(r.data[0], true), 201);
+    }
+    if (a === "ssc" && b === "admin" && c === "questions" && parts[3] === "import" && parts.length === 4 && method === "POST") {
+      requireRole(user, "ROLE_ADMIN");
+      const body = await parseBody(req);
+      const items = Array.isArray(body.questions) ? body.questions : (Array.isArray(body) ? body : null);
+      if (!items) throw new ApiError(400, "Send { questions: [...] }");
+      const errors = [], prepared = [], seenHashes = new Set();
+      for (let i = 0; i < items.length; i++) {
+        const built = sscQuestionRow(items[i] || {});
+        if (built.error) { errors.push({ index: i, message: built.error }); continue; }
+        const hash = await sscContentHash(built.row.prompt_en);
+        if (seenHashes.has(hash)) { errors.push({ index: i, message: "duplicate within payload" }); continue; }
+        seenHashes.add(hash);
+        prepared.push({ ...built.row, content_hash: hash });
+      }
+      if (!prepared.length) return json({ inserted: 0, skipped: errors.length, errors });
+      const existing = await rows("ssc_questions?select=content_hash&content_hash=in.(" + prepared.map((r) => '"' + r.content_hash + '"').join(",") + ")&limit=10000");
+      const existingSet = new Set(existing.map((r) => r.content_hash));
+      const fresh = prepared.filter((r) => !existingSet.has(r.content_hash));
+      const skippedExisting = prepared.length - fresh.length;
+      let inserted = 0;
+      if (fresh.length) {
+        const r = await db("ssc_questions", { method: "POST", prefer: "return=representation", body: fresh });
+        if (!r.ok) throw new ApiError(500, "Bulk insert failed");
+        inserted = r.data.length;
+      }
+      return json({ inserted, skipped: skippedExisting + errors.length, errors });
+    }
+    if (a === "ssc" && b === "admin" && c === "questions" && toId(parts[3]) && parts.length === 4 && method === "POST") {
+      requireRole(user, "ROLE_ADMIN");
+      const id = toId(parts[3]);
+      const body = await parseBody(req);
+      const status = String(body.verificationStatus || body.verification_status || "").toUpperCase();
+      if (!SSC_VERIF.includes(status)) throw new ApiError(400, "verificationStatus must be one of " + SSC_VERIF.join(", "));
+      const r = await db("ssc_questions?" + eq("id", id), { method: "PATCH", prefer: "return=representation", body: { verification_status: status } });
+      if (!r.ok || !r.data.length) throw new ApiError(404, "Question not found: " + id);
+      return json(sscQuestionJson(r.data[0], true));
+    }
+    if (a === "ssc" && b === "admin" && c === "questions" && toId(parts[3]) && parts.length === 4 && method === "DELETE") {
+      requireRole(user, "ROLE_ADMIN");
+      const r = await db("ssc_questions?" + eq("id", toId(parts[3])), { method: "DELETE" });
+      if (!r.ok) throw new ApiError(409, "Could not delete question (it may be referenced by attempts or bookmarks)");
+      return new Response(null, { status: 204, headers: CORS });
     }
 
     throw new ApiError(404, "Route not found: " + method + " /" + parts.join("/"));

@@ -1,0 +1,38 @@
+# Implementation Progress — SSC Mock Test Centre
+
+*Branch `arena/dedf1d3e-learnhub` → PR #9 (base `main` @ `2dcabd9`, PR #8 merge).
+Date: 2026-12-25.*
+
+## Done
+
+- [x] **DB** — Supabase migration `create_ssc_mock_test_centre`: `ssc_exams`
+  (8 rows), `ssc_questions`, `ssc_attempts`, `ssc_bookmarks` + indexes;
+  service-role grants; 59 `ssc_%` columns re-verified.
+- [x] **Bank v1** — 75 authored originals seeded & count-verified
+  (see `QUESTION_BANK_REPORT.md`).
+- [x] **Edge API** — SSC routes in `supabase/functions/api/index.ts`; deployed
+  **v6 ACTIVE** (`verify_jwt: false`). A corrupted first deploy (v5) was caught
+  by read-back and replaced with a clean redeploy — see `VERIFICATION_REPORT.md`.
+- [x] **Java parity** — `SscExam` / `SscQuestion` / `SscAttempt` / `SscBookmark`
+  entities, repositories, 8 request + 10 response DTO records, `SscService`,
+  `SscController` (`/api/ssc/**`, admin endpoints `@PreAuthorize`); SSC DDL
+  appended to `schema.sql` for fresh installs.
+  *(Not compiled — no JDK in the sandbox; CI/manual Maven pending.)*
+- [x] **Frontend** — `#view-ssc` centre (resume banner, stats, exam cards, test
+  builder, weak chapters, history, admin import), `#view-ssc-run` simulator
+  (timer, palette, mark/visit, autosave, confirm modal), `#view-ssc-result`
+  (score, breakdowns, review). Existing views untouched.
+- [x] **Tests** — Edge harness 28/28, jsdom UI 30/30, regression 10/10;
+  `node --check` clean. Details in `VERIFICATION_REPORT.md`.
+- [x] **Docs** — this set + README §7.
+
+## Pending / known limits
+
+- [ ] Real-browser visual verification (sandbox has no Chromium — jsdom covers
+  DOM behaviour only). User step: hard-refresh production and open the SSC tab.
+- [ ] Java compile (`mvn -DskipTests compile`) in CI or a JDK environment.
+- [ ] Bank depth: HARD questions only 4/75; Hindi prompts missing for most
+  ENGLISH / TECHNICAL; TECHNICAL section only 3 questions (JE/STENO mocks will
+  be short until it grows).
+- [ ] Vercel production deploy follows the PR #9 merge to `main` (auto-deploy;
+  deployment state checked via the Vercel connector at merge time).

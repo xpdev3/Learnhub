@@ -174,3 +174,88 @@ GROUP BY c.id, c.title, c.category;
 --   * Append "ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;" to each CREATE TABLE
 -- Spring Boot's ddl-auto=validate + this DDL works on both engines.
 -- ============================================================================
+
+-- ============================================================================
+-- SSC Mock Test Centre (fresh-install DDL; the live Supabase deployment uses
+-- migration create_ssc_mock_test_centre with identical tables/grants)
+-- ============================================================================
+
+CREATE TABLE IF NOT EXISTS ssc_exams (
+    id              BIGSERIAL PRIMARY KEY,
+    code            VARCHAR(40) NOT NULL UNIQUE,
+    name            VARCHAR(255) NOT NULL,
+    conducting_body VARCHAR(40) NOT NULL DEFAULT 'SSC',
+    pattern_note    TEXT,
+    config          JSONB NOT NULL DEFAULT '{}'::jsonb,
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS ssc_questions (
+    id                  BIGSERIAL PRIMARY KEY,
+    exam_codes          TEXT NOT NULL DEFAULT '',
+    subject             VARCHAR(40) NOT NULL,
+    chapter             VARCHAR(120) NOT NULL DEFAULT '',
+    topic               VARCHAR(120) NOT NULL DEFAULT '',
+    difficulty          VARCHAR(20) NOT NULL DEFAULT 'MEDIUM'
+                            CHECK (difficulty IN ('EASY','MEDIUM','HARD')),
+    prompt_en           TEXT NOT NULL,
+    prompt_hi           TEXT,
+    options             JSONB NOT NULL,
+    answer              CHAR(1) NOT NULL CHECK (answer IN ('A','B','C','D')),
+    explanation_en      TEXT,
+    explanation_hi      TEXT,
+    source_type         VARCHAR(30) NOT NULL DEFAULT 'ORIGINAL'
+                            CHECK (source_type IN ('OFFICIAL_PYQ','DOCUMENTED_PYQ','MEMORY_BASED','OPEN_SOURCE','ORIGINAL')),
+    source_ref          TEXT,
+    source_url          TEXT,
+    licence             TEXT,
+    verification_status VARCHAR(20) NOT NULL DEFAULT 'AUTHORED'
+                            CHECK (verification_status IN ('VERIFIED','AUTHORED','UNVERIFIED','DISPUTED')),
+    exam_year           INTEGER,
+    shift               VARCHAR(60),
+    content_hash        VARCHAR(64) UNIQUE,
+    created_at          TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_ssc_questions_subject_chapter ON ssc_questions(subject, chapter);
+CREATE INDEX IF NOT EXISTS idx_ssc_questions_exam_codes ON ssc_questions(exam_codes);
+CREATE INDEX IF NOT EXISTS idx_ssc_questions_verification ON ssc_questions(verification_status);
+
+CREATE TABLE IF NOT EXISTS ssc_attempts (
+    id               BIGSERIAL PRIMARY KEY,
+    user_id          BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    exam_code        VARCHAR(40),
+    test_kind        VARCHAR(30) NOT NULL DEFAULT 'MOCK',
+    mode             VARCHAR(20) NOT NULL DEFAULT 'EXAM' CHECK (mode IN ('EXAM','PRACTICE')),
+    title            TEXT,
+    status           VARCHAR(20) NOT NULL DEFAULT 'IN_PROGRESS'
+                         CHECK (status IN ('IN_PROGRESS','SUBMITTED','EXPIRED')),
+    question_ids     JSONB NOT NULL DEFAULT '[]'::jsonb,
+    responses        JSONB NOT NULL DEFAULT '{}'::jsonb,
+    marked           JSONB NOT NULL DEFAULT '[]'::jsonb,
+    visited          JSONB NOT NULL DEFAULT '[]'::jsonb,
+    time_spent       JSONB NOT NULL DEFAULT '{}'::jsonb,
+    subject_filter   VARCHAR(40),
+    chapter_filter   VARCHAR(120),
+    duration_seconds INTEGER NOT NULL DEFAULT 3600,
+    total_questions  INTEGER NOT NULL DEFAULT 0,
+    score            NUMERIC,
+    max_score        NUMERIC,
+    correct_count    INTEGER,
+    incorrect_count  INTEGER,
+    skipped_count    INTEGER,
+    accuracy         NUMERIC,
+    negative_marks   NUMERIC,
+    summary          JSONB,
+    started_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+    submitted_at     TIMESTAMPTZ,
+    updated_at       TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_ssc_attempts_user_started ON ssc_attempts(user_id, started_at DESC);
+
+CREATE TABLE IF NOT EXISTS ssc_bookmarks (
+    id          BIGSERIAL PRIMARY KEY,
+    user_id     BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    question_id BIGINT NOT NULL REFERENCES ssc_questions(id) ON DELETE CASCADE,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (user_id, question_id)
+);
