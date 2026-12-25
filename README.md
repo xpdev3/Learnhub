@@ -109,7 +109,42 @@ The Vercel deployment serves only the static frontend (`src/main/resources/stati
 
 ---
 
-## 5. REST API (summary)
+## 5. Frontend experience
+
+The SPA in `src/main/resources/static` (`index.html` + `styles.css` + `app.js`, zero build
+step, works served by Spring Boot, Vercel static hosting, or any static file server) is
+designed as an **interactive textbook for programmers**:
+
+- **Identity** — warm paper + ink editorial theme: Fraunces serif display type, Inter body
+  text, JetBrains Mono for code (all OFL-licensed, loaded from Google Fonts), burnt-orange
+  accent with deep-teal secondary, and a custom-generated hero illustration
+  (`assets/hero.jpg`: an open book with code rising from its pages).
+- **Light & dark themes** — chosen before first paint from `localStorage`
+  (`lh_theme`), falling back to `prefers-color-scheme`; toggle in the top bar.
+- **Landing + auth** — a first-time learner meets the value proposition and original
+  illustration first, with login/register alongside and a one-click demo-student fill.
+- **Public catalogue** — `GET /api/courses`, `GET /api/courses/{id}` and
+  `GET /api/courses/{id}/lessons` are readable without an account (published courses only;
+  admins still see drafts). Anyone can browse, search, filter by category
+  (Java / JavaScript / DSA), sort, and **preview chapters** before signing up.
+- **Chapter reader ("My Learning")** — lessons open as book chapters: sticky chapter index
+  with per-chapter status, scroll-progress hairline, drop-cap lead paragraph, rich lesson
+  typography (headings, lists, key-idea callouts, code blocks with copy buttons — rendered
+  safely from the plain-text lesson content), reading-time estimates, adjustable text size,
+  a progress slider + status segmented control, prev/next chapter navigation (also ←/→
+  keys), and automatic resume at the first unfinished chapter.
+- **Quiz runner** — one question at a time with a progress bar, answered-question dots,
+  guarded submit (unanswered questions are surfaced, not silently graded), an animated
+  score ring, and a full review showing your answer vs. the correct one per question.
+- **Admin insights** — platform statistics plus every student's reading progress
+  (per-course and per-lesson) and quiz attempts, with student search.
+- **Adaptive layouts** — desktop three-zone shell collapses to a two-pane reader on
+  tablets and a bottom tab bar + off-canvas chapter drawer on phones (genuinely different
+  layouts, not just scaled-down desktop). Accessibility: skip link, focus-visible rings,
+  ARIA labels/live toast region, keyboard-operable controls, and
+  `prefers-reduced-motion` support.
+
+## 6. REST API (summary)
 
 Base path `/api`. All requests except `/api/auth/**` need `Authorization: Bearer <jwt>`.
 
@@ -145,7 +180,7 @@ Base path `/api`. All requests except `/api/auth/**` need `Authorization: Bearer
 
 ---
 
-## 6. Testing
+## 7. Testing
 
 ```bash
 mvn test
@@ -158,7 +193,7 @@ mvn test
 
 ---
 
-## 7. Project & deliverables
+## 8. Project & deliverables
 
 * **Backend source** — `src/main/java/com/learnhub/{config,controller,dto,entity,exception,repository,service}`
 * **DB** — `src/main/resources/{schema.sql,sample_data.sql}`

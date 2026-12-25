@@ -1,82 +1,265 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>LearnHub — Coaching LMS</title>
+    <title>LearnHub — Learn Java, JavaScript &amp; DSA by reading and doing</title>
+    <meta name="description" content="LearnHub turns Java, JavaScript and DSA into interactive chapters you can read, practise and master — with quizzes, progress tracking and instant feedback." />
+    <script>
+      /* Set the theme before first paint to avoid a flash of the wrong scheme. */
+      (function () {
+        try {
+          var t = localStorage.getItem("lh_theme");
+          if (!t) t = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+          document.documentElement.dataset.theme = t;
+        } catch (e) { document.documentElement.dataset.theme = "light"; }
+      })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;0,9..144,900;1,9..144,600&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
+<a class="skip-link" href="#main">Skip to content</a>
+
 <header class="topbar">
-    <div class="brand">📚 LearnHub</div>
-    <nav id="nav">
+    <a class="brand" href="#" data-view="courses" aria-label="LearnHub home">
+        <svg class="brand-mark" width="34" height="34" viewBox="0 0 34 34" aria-hidden="true">
+            <rect width="34" height="34" rx="9" fill="#d9480f"></rect>
+            <path d="M17 10.2c-1.9-1.8-4-2.5-7.2-2.5v15.6c3.2 0 5.3.7 7.2 2.5 1.9-1.8 4-2.5 7.2-2.5V7.7c-3.2 0-5.3.7-7.2 2.5z" fill="#fff7ed"></path>
+            <path d="M17 10.2v15.6" stroke="#d9480f" stroke-width="1.6"></path>
+        </svg>
+        <span class="brand-word">Learn<em>Hub</em><small>read · practise · master</small></span>
+    </a>
+    <nav id="nav" aria-label="Primary">
         <a href="#" data-view="courses" class="active">Courses</a>
         <a href="#" data-view="learn" id="nav-learn">My Learning</a>
         <a href="#" data-view="quiz" id="nav-quiz">Quizzes</a>
         <a href="#" data-view="admin" id="nav-admin" style="display:none">Admin</a>
     </nav>
-    <div id="auth-status" class="auth-status"></div>
+    <div class="topbar-actions">
+        <button id="theme-toggle" class="icon-btn" type="button" aria-label="Toggle light and dark theme" title="Toggle theme">
+            <svg class="ic ic-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path></svg>
+            <svg class="ic ic-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+        </button>
+        <div id="auth-status" class="auth-status"></div>
+    </div>
 </header>
 
-<main class="container">
+<main id="main" class="container">
 
-    <!-- AUTH -->
+    <!-- ============ LANDING + AUTH (logged out) ============ -->
     <section id="view-auth" class="view">
-        <div class="card auth-card">
-            <h2>Welcome to LearnHub</h2>
-            <p class="muted">Java · JavaScript · DSA coaching. Sign in or create a free student account.</p>
-            <div class="tabs">
-                <button class="tab active" data-tab="login">Login</button>
-                <button class="tab" data-tab="register">Register</button>
+        <div class="landing">
+            <div class="landing-copy">
+                <p class="eyebrow">Java · JavaScript · DSA — taught properly</p>
+                <h1>Learn to code the way you'd read a <em>great book</em>.</h1>
+                <p class="lede">Short, story-driven chapters that explain the <strong>what</strong>, the <strong>why</strong>, and the <strong>how</strong> — with real code, honest examples, and quizzes that teach you something even when you get them wrong.</p>
+                <ul class="landing-points">
+                    <li><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg><span><strong>Chapters, not walls of text.</strong> Every lesson is a chapter with an index, reading progress and a clear next step.</span></li>
+                    <li><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><circle cx="12" cy="12" r="10"></circle><path d="M12 17h.01"></path></svg><span><strong>Quizzes that explain.</strong> See exactly which answer was right, your score, and what to revise.</span></li>
+                    <li><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"></path></svg><span><strong>Progress you can see.</strong> Track how much you've read, where you stopped, and what to finish next.</span></li>
+                </ul>
+                <div class="landing-ctas">
+                    <button class="btn btn-primary" id="cta-start" type="button">Start learning — it's free</button>
+                    <button class="btn btn-ghost" id="cta-browse" type="button">Browse courses first</button>
+                </div>
+                <div class="landing-art landing-art-mobile">
+                    <img src="assets/hero.jpg" alt="An open book with code brackets, a JavaScript tile, a coffee cup and an algorithm tree rising from its pages" />
+                </div>
             </div>
-            <form id="form-login" class="auth-form">
-                <input type="email" id="login-email" placeholder="Email" required />
-                <input type="password" id="login-password" placeholder="Password" required />
-                <button type="submit" class="btn primary">Login</button>
-            </form>
-            <form id="form-register" class="auth-form hidden">
-                <input type="text" id="reg-name" placeholder="Full name" required />
-                <input type="email" id="reg-email" placeholder="Email" required />
-                <input type="password" id="reg-password" placeholder="Password (min 8 chars)" minlength="8" required />
-                <button type="submit" class="btn primary">Create account</button>
-            </form>
-            <p class="hint">Demo login — student: <code>aarav@learnhub.com</code> / <code>password</code></p>
-            <div class="api-config">
-                <label for="api-base">Backend API URL</label>
-                <input id="api-base" placeholder="Leave blank to use the default deployed API" />
-                <button id="api-save" class="btn small" type="button">Save API URL</button>
-                <p class="hint">By default this deployment talks to the Supabase Edge Functions API. Enter a different Backend API URL here to use another backend (e.g. a locally running Spring Boot at http://localhost:8080) instead.</p>
+            <div class="landing-side">
+                <div class="landing-art">
+                    <img src="assets/hero.jpg" alt="An open book with code brackets, a JavaScript tile, a coffee cup and an algorithm tree rising from its pages" />
+                </div>
+                <div class="auth-card">
+                    <div class="tabs" role="tablist" aria-label="Sign in or register">
+                        <button class="tab active" data-tab="login" role="tab" aria-selected="true" type="button">Login</button>
+                        <button class="tab" data-tab="register" role="tab" aria-selected="false" type="button">Register</button>
+                    </div>
+                    <form id="form-login" class="auth-form" autocomplete="on">
+                        <label for="login-email">Email</label>
+                        <input type="email" id="login-email" placeholder="you@example.com" autocomplete="username" required />
+                        <label for="login-password">Password</label>
+                        <input type="password" id="login-password" placeholder="Your password" autocomplete="current-password" required />
+                        <button type="submit" class="btn btn-primary btn-block">Login</button>
+                        <button type="button" class="btn btn-ghost btn-block btn-small" id="demo-fill">Just exploring? Fill the demo student login</button>
+                    </form>
+                    <form id="form-register" class="auth-form hidden" autocomplete="on">
+                        <label for="reg-name">Full name</label>
+                        <input type="text" id="reg-name" placeholder="Your name" autocomplete="name" required />
+                        <label for="reg-email">Email</label>
+                        <input type="email" id="reg-email" placeholder="you@example.com" autocomplete="email" required />
+                        <label for="reg-password">Password <span class="muted">(min 8 characters)</span></label>
+                        <input type="password" id="reg-password" placeholder="Create a password" minlength="8" autocomplete="new-password" required />
+                        <button type="submit" class="btn btn-primary btn-block">Create account</button>
+                        <p class="hint">Free forever for students. Your progress is saved the moment you start reading.</p>
+                    </form>
+                    <details class="api-config">
+                        <summary>Advanced — Backend API URL</summary>
+                        <label for="api-base">Custom backend</label>
+                        <input id="api-base" placeholder="Leave blank to use the default deployed API" />
+                        <button id="api-save" class="btn btn-ghost btn-small" type="button">Save API URL</button>
+                        <p class="hint">By default this deployment talks to the Supabase Edge Functions API. Enter another backend URL (e.g. a local Spring Boot at http://localhost:8080) to use it instead.</p>
+                    </details>
+                </div>
             </div>
         </div>
     </section>
 
-    <!-- COURSES -->
+    <!-- ============ COURSES ============ -->
     <section id="view-courses" class="view hidden">
-        <h2>Courses</h2>
+        <div class="page-head">
+            <h1 id="courses-title">Course catalogue</h1>
+            <p class="muted" id="courses-sub">Chapter-by-chapter courses in Java, JavaScript and DSA. Pick one and start reading.</p>
+        </div>
+        <div id="continue-wrap"></div>
+        <div class="catalog-tools">
+            <div class="search-box">
+                <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
+                <input id="course-search" type="search" placeholder="Search courses, topics…" aria-label="Search courses" />
+            </div>
+            <div class="chips" role="group" aria-label="Filter by category">
+                <button class="chip active" data-cat="ALL" type="button">All</button>
+                <button class="chip" data-cat="JAVA" type="button">Java</button>
+                <button class="chip" data-cat="JAVASCRIPT" type="button">JavaScript</button>
+                <button class="chip" data-cat="DSA" type="button">DSA</button>
+            </div>
+            <label class="sort-label">Sort
+                <select id="course-sort" aria-label="Sort courses">
+                    <option value="featured">Recommended</option>
+                    <option value="title">Title A–Z</option>
+                    <option value="price-asc">Price: low to high</option>
+                    <option value="price-desc">Price: high to low</option>
+                    <option value="lessons">Most lessons</option>
+                </select>
+            </label>
+        </div>
         <div id="courses-grid" class="grid"></div>
     </section>
 
-    <!-- LEARN -->
+    <!-- ============ MY LEARNING / READER ============ -->
     <section id="view-learn" class="view hidden">
-        <h2>My Learning</h2>
-        <div id="learn-list"></div>
+        <div id="learn-home">
+            <div class="page-head">
+                <h1>My Learning</h1>
+                <p class="muted">Your enrolled courses and how far you've read.</p>
+            </div>
+            <div id="learn-list"></div>
+        </div>
+
+        <div id="reader" class="hidden">
+            <div class="reader-topbar">
+                <button class="btn btn-ghost btn-small" id="reader-back" type="button">← All my courses</button>
+                <button class="btn btn-ghost btn-small reader-chapters-btn" id="reader-chapters-btn" type="button" aria-haspopup="true">Chapters</button>
+                <span class="spacer"></span>
+                <div class="font-controls" role="group" aria-label="Reading text size">
+                    <button class="icon-btn" id="font-dec" type="button" aria-label="Decrease text size">A−</button>
+                    <button class="icon-btn" id="font-inc" type="button" aria-label="Increase text size">A+</button>
+                </div>
+            </div>
+            <div id="read-progress" aria-hidden="true"><span></span></div>
+            <div class="reader-layout">
+                <aside id="reader-index" aria-label="Chapter index">
+                    <p class="reader-index-title" id="reader-course-title">Course</p>
+                    <div class="progress"><span id="reader-progress-fill"></span></div>
+                    <p class="muted small" id="reader-progress-text">0%</p>
+                    <ol id="reader-chapters"></ol>
+                </aside>
+                <div id="reader-backdrop" class="hidden"></div>
+                <article id="reader-article">
+                    <p class="lesson-kicker" id="lesson-kicker">Chapter 1</p>
+                    <h1 id="lesson-title">Loading…</h1>
+                    <div class="lesson-meta">
+                        <span id="lesson-readtime" class="meta-chip"></span>
+                        <span id="lesson-status" class="pill pill-muted">Not started</span>
+                    </div>
+                    <div id="lesson-body" class="lesson-body"></div>
+                    <div id="lesson-preview-note" class="preview-note hidden">You're previewing this course — enrol to track your reading progress.</div>
+                    <div id="lesson-actions" class="lesson-actions">
+                        <div class="slider-row">
+                            <label for="lesson-range">How much of this chapter have you read?</label>
+                            <input type="range" id="lesson-range" min="0" max="100" step="5" value="0" aria-describedby="lesson-range-out" />
+                            <output id="lesson-range-out" for="lesson-range">0%</output>
+                        </div>
+                        <div class="status-row" role="group" aria-label="Set chapter status">
+                            <button class="btn btn-ghost btn-small status-btn" data-status="NOT_STARTED" type="button">Not started</button>
+                            <button class="btn btn-ghost btn-small status-btn" data-status="IN_PROGRESS" type="button">In progress</button>
+                            <button class="btn btn-primary btn-small status-btn" data-status="COMPLETED" type="button">Mark chapter complete ✓</button>
+                        </div>
+                    </div>
+                    <nav class="lesson-nav" aria-label="Chapter navigation">
+                        <button class="btn btn-ghost" id="lesson-prev" type="button">← <span>Previous chapter</span></button>
+                        <button class="btn btn-primary" id="lesson-next" type="button"><span>Next chapter</span> →</button>
+                    </nav>
+                </article>
+            </div>
+        </div>
     </section>
 
-    <!-- QUIZ -->
+    <!-- ============ QUIZZES ============ -->
     <section id="view-quiz" class="view hidden">
-        <h2>Quizzes</h2>
-        <p class="muted">Pick an enrolled course to attempt its quiz.</p>
-        <div id="quiz-courses" class="grid"></div>
-        <div id="quiz-panel"></div>
+        <div id="quiz-home">
+            <div class="page-head">
+                <h1>Quizzes</h1>
+                <p class="muted">Short quizzes for your enrolled courses. Every result shows the right answers — so you learn either way.</p>
+            </div>
+            <div id="quiz-courses" class="grid"></div>
+        </div>
+
+        <div id="quiz-runner" class="hidden">
+            <div class="quiz-head card-flat">
+                <button class="btn btn-ghost btn-small" id="quiz-back" type="button">← All quizzes</button>
+                <h2 id="quiz-title">Quiz</h2>
+                <p class="muted" id="quiz-meta"></p>
+                <div class="progress quiz-progress"><span id="quiz-progress-fill"></span></div>
+                <p class="muted small" id="quiz-progress-text">Question 1 of 1</p>
+            </div>
+            <div id="quiz-question"></div>
+            <div class="quiz-foot">
+                <button class="btn btn-ghost" id="quiz-prev" type="button">← Back</button>
+                <div id="quiz-dots" class="quiz-dots" role="group" aria-label="Jump to question"></div>
+                <button class="btn btn-primary" id="quiz-next" type="button">Next →</button>
+                <button class="btn btn-primary hidden" id="quiz-submit" type="button">Submit quiz</button>
+            </div>
+        </div>
+
+        <div id="quiz-result" class="hidden">
+            <div class="result-card card-flat">
+                <div class="result-ring-wrap">
+                    <svg class="result-ring" viewBox="0 0 160 160" role="img" aria-label="Your score">
+                        <circle class="ring-track" cx="80" cy="80" r="70"></circle>
+                        <circle class="ring-value" id="result-ring-fill" cx="80" cy="80" r="70"></circle>
+                    </svg>
+                    <div class="result-ring-text"><strong id="result-pct">0%</strong><small>score</small></div>
+                </div>
+                <h2 id="result-title">Result</h2>
+                <p class="muted" id="result-sub"></p>
+                <div class="result-actions">
+                    <button class="btn btn-primary" id="result-retake" type="button">Retake quiz</button>
+                    <button class="btn btn-ghost" id="result-back" type="button">Back to quizzes</button>
+                </div>
+            </div>
+            <div id="result-list"></div>
+        </div>
     </section>
 
-    <!-- ADMIN -->
+    <!-- ============ ADMIN ============ -->
     <section id="view-admin" class="view hidden">
-        <h2>Platform Statistics</h2>
-        <div id="admin-stats" class="grid stats"></div>
+        <div class="page-head">
+            <h1>Platform overview</h1>
+            <p class="muted">Everything your students are reading: per-course and per-lesson progress, plus quiz attempts.</p>
+        </div>
+        <div id="admin-stats" class="stats-grid"></div>
         <div class="admin-section">
-            <h2>Students</h2>
-            <p class="muted">Select a student to see everything they have read: per-course and per-lesson progress, plus their quiz attempts.</p>
+            <div class="admin-section-head">
+                <h2>Students</h2>
+                <div class="search-box admin-search">
+                    <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
+                    <input id="admin-search" type="search" placeholder="Search students…" aria-label="Search students" />
+                </div>
+            </div>
             <div id="admin-students" class="admin-list"></div>
         </div>
         <div id="admin-student-detail" class="admin-section"></div>
@@ -84,7 +267,36 @@
 
 </main>
 
-<div id="toast" class="toast hidden"></div>
+<footer class="site-footer">
+    <div class="footer-inner">
+        <span class="brand-word small">Learn<em>Hub</em></span>
+        <span class="muted">Java · JavaScript · DSA — read · practise · master</span>
+        <span class="muted">Made for curious programmers.</span>
+    </div>
+</footer>
+
+<!-- Mobile bottom tab bar (replaces the top nav on small screens) -->
+<nav id="tabbar" aria-label="Primary mobile">
+    <button type="button" data-view="courses" class="tabbar-btn active">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="14" width="7" height="7" rx="1.5"></rect><rect x="3" y="14" width="7" height="7" rx="1.5"></rect></svg>
+        <span>Courses</span>
+    </button>
+    <button type="button" data-view="learn" class="tabbar-btn" id="tabbar-learn">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg>
+        <span>My Learning</span>
+    </button>
+    <button type="button" data-view="quiz" class="tabbar-btn" id="tabbar-quiz">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><circle cx="12" cy="12" r="10"></circle><path d="M12 17h.01"></path></svg>
+        <span>Quizzes</span>
+    </button>
+    <button type="button" data-view="admin" class="tabbar-btn hidden" id="tabbar-admin">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"></path></svg>
+        <span>Admin</span>
+    </button>
+</nav>
+
+<div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+<noscript><p style="padding:20px;text-align:center">LearnHub needs JavaScript enabled to learn interactively. Please enable it and reload.</p></noscript>
 <script src="app.js"></script>
 </body>
 </html>
