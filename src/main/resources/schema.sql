@@ -201,6 +201,7 @@ CREATE TABLE IF NOT EXISTS ssc_questions (
     prompt_en           TEXT NOT NULL,
     prompt_hi           TEXT,
     options             JSONB NOT NULL,
+    options_hi          JSONB,
     answer              CHAR(1) NOT NULL CHECK (answer IN ('A','B','C','D')),
     explanation_en      TEXT,
     explanation_hi      TEXT,

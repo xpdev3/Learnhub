@@ -585,3 +585,10 @@ table.admin-table { width: 100%; border-collapse: collapse; font-size: .88rem; }
   .ssc-result-grid { grid-template-columns: 1fr; }
   .sim-palette { grid-template-columns: repeat(8, 1fr); }
 }
+
+/* SSC bilingual rendering + fullscreen + help panel */
+.q-hi { display: block; margin-top: .35em; color: var(--muted); font-size: .92em; }
+.opt-hi { display: block; margin-top: .15em; color: var(--muted); font-size: .85em; }
+.ssc-help { margin: .75rem 0; padding: .9rem 1.1rem; border: 1px solid var(--border, #ddd); border-radius: 12px; background: var(--card, #fff); font-size: .92em; }
+.ssc-help ul { margin: .4rem 0 0 1.1rem; padding: 0; }
+#view-ssc-run:fullscreen { background: var(--bg); overflow-y: auto; padding: 1rem; }

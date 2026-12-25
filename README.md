@@ -247,3 +247,16 @@ Notion (mirror page), Dropbox (mirror), Google Calendar (kickoff event).
 > (no file-creation API), so wireframes are delivered as a dedicated Google Doc and embedded in
 > the Slides deck rather than as native Figma files.
 ```
+
+
+## SSC Mock Test Centre — bilingual update (2026-12-25)
+
+The SSC centre now holds **227 questions** (174 LearnHub-authored originals +
+53 verified MIT-licensed imports; 0 PYQs) and is **fully bilingual**: every
+non-English question has Hindi prompt, options and explanation (English
+section stays English-only per SSC rules), with instant **EN / हिन्दी /
+EN + हिन्दी** switching inside the CBT simulator and result review (default
+EN+हिन्दी, preference remembered, selected answers never lost on switch).
+Question counts, coverage tables and source/licence decisions are tracked in
+`QUESTION_BANK_REPORT.md`, `BILINGUAL_COVERAGE_REPORT.md` and
+`SOURCE_REGISTRY.md`; growth continues toward the 500-question milestone.

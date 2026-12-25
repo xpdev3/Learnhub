@@ -348,12 +348,24 @@
             </div>
             <div class="sim-head-right">
                 <span id="ssc-mode-badge" class="pill pill-muted"></span>
-                <button id="ssc-lang-toggle" class="btn btn-ghost btn-small" type="button">हिन्दी / EN</button>
+                <button id="ssc-lang-toggle" class="btn btn-ghost btn-small" type="button" title="Switch language / भाषा बदलें">EN + हिन्दी</button>
+                <button id="ssc-help-btn" class="btn btn-ghost btn-small" type="button" title="Exam instructions / परीक्षा निर्देश">Instructions / निर्देश</button>
+                <button id="ssc-fs-btn" class="btn btn-ghost btn-small" type="button" title="Full-screen examination mode">⛶ Full screen</button>
                 <div id="ssc-timer" class="sim-timer" role="timer" aria-label="Time remaining">--:--</div>
                 <button id="ssc-quit" class="btn btn-ghost btn-small" type="button">Save &amp; exit</button>
             </div>
         </div>
         <div id="ssc-sections" class="ssc-sections"></div>
+        <div id="ssc-help-panel" class="ssc-help hidden">
+            <strong>Examination instructions / परीक्षा निर्देश:</strong>
+            <ul>
+                <li>Timer auto-submits the test at zero. / टाइमर समाप्त होने पर टेस्ट स्वतः सबमिट हो जाएगा।</li>
+                <li>Green = answered · Red = marked for review · White = visited, not answered · Grey = not visited. / हरा = उत्तर दिया · लाल = समीक्षा हेतु चिह्नित · सफ़ेद = देखा गया, उत्तर नहीं · ग्रे = नहीं देखा।</li>
+                <li>Progress auto-saves — even a refresh resumes safely. / प्रगति स्वतः सहेजी जाती है — रीफ्रेश के बाद भी सुरक्षित रूप से पुनः आरंभ होगा।</li>
+                <li>English Language questions appear in English only, as in the official exam. / अंग्रेज़ी भाषा के प्रश्न आधिकारिक परीक्षा की तरह केवल अंग्रेज़ी में दिखेंगे।</li>
+                <li>No hints or solutions are shown in examination mode. / परीक्षा मोड में कोई संकेत या हल नहीं दिखाया जाता।</li>
+            </ul>
+        </div>
         <div class="sim-layout">
             <div class="sim-main">
                 <div class="sim-qmeta"><span id="ssc-q-count"></span><span id="ssc-q-chips"></span></div>
@@ -404,6 +416,7 @@
         <div class="page-head">
             <h1 id="ssc-result-title">Result</h1>
             <p class="muted" id="ssc-result-sub"></p>
+            <button id="ssc-lang-toggle-2" class="btn btn-ghost btn-small" type="button" title="Switch language / भाषा बदलें">EN + हिन्दी</button>
         </div>
         <div id="ssc-result-body"></div>
         <div class="result-actions">

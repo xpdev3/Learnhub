@@ -36,3 +36,23 @@ Date: 2026-12-25.*
   be short until it grows).
 - [ ] Vercel production deploy follows the PR #9 merge to `main` (auto-deploy;
   deployment state checked via the Vercel connector at merge time).
+
+## Cycle 2 (2026-12-25) — bilingual expansion
+
+- [x] **Bank 227** — authored v2 (39 net new of 40; 1 hash-dup skipped) + v3
+  (36 net new; 4 prompts already in bank deduped by content-hash), plus 53
+  verified MIT imports; 227 live `count(*)` verified — see
+  `QUESTION_BANK_REPORT.md`.
+- [x] **Hindi 100%** — `options_hi` added everywhere; original 75 completed
+  (prompts, refined Hindi options, all explanations); 3-mode EN/HI/BOTH in
+  simulator + result review, fullscreen + instructions hooks, persisted
+  preference. Tests: jsdom language suite **27/27**, `node --check` clean.
+- [x] **Java/Edge parity** — `optionsHi` in entity, DTOs, service, `schema.sql`
+  and Edge JSON in/out; fixed latent `getPromptHi` missing-parens bug.
+  Deploy: Edge v7 + Vercel with this cycle's PR. *(Java still uncompiled —
+  no JDK in sandbox.)*
+- [x] **Import pipeline v1** — `tools/ssc_import/import_questions.py`
+  (validated JSON/CSV -> SQL + quarantine report; smoke test passed).
+- [ ] Real-browser visual verification (still no browser in sandbox).
+- [ ] Bank growth 227 -> 500 (M1): more authored sets; Aptitude-API (MIT)
+  harvest deferred (host unreachable from sandbox — curl/fetch both fail).
